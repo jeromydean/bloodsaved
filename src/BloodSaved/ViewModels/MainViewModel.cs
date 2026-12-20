@@ -166,7 +166,6 @@ namespace BloodSaved.ViewModels
     public ICommand CompleteMapCommand { get; private set; }
     public ICommand UndiscoverMapRoomCommand { get; private set; }
     public ICommand UndoMapRoomChangeCommand { get; private set; }
-    public ICommand SaveMapChangesAsCommand { get; private set; }
     public ICommand DiscoverAllDemonsCommand { get; private set; }
 
     public ObservableCollection<InventoryItemModel> InventoryItems { get; private set; }
@@ -195,7 +194,6 @@ namespace BloodSaved.ViewModels
       CompleteMapCommand = new RelayCommand(CompleteMap);
       UndiscoverMapRoomCommand = new RelayCommand(UndiscoverMapRoom);
       UndoMapRoomChangeCommand = new RelayCommand(UndoMapRoomChange);
-      SaveMapChangesAsCommand = new AsyncRelayCommand(SaveMapChangesAs);
 
       ShardSelectionChangedCommand = new RelayCommand<IList>(SelectedShardsChanged);
       SetSelectedShardGradeCommand = new RelayCommand<int>((g) =>
@@ -345,6 +343,8 @@ namespace BloodSaved.ViewModels
         LoadQuests();
         LoadDemons();
 
+        _mapRoomUndo.Clear();
+        _mapRoomAtPointer = null;
         RefreshMapView();
 
         _loadedSaveSlotPath = path;
@@ -610,29 +610,6 @@ namespace BloodSaved.ViewModels
       (int index, bool previousState) = _mapRoomUndo.Pop();
       _saveSlot.SetMapRoomDiscovered(index, previousState);
       RefreshMapView();
-    }
-
-    private async Task SaveMapChangesAs()
-    {
-      if (_saveSlot == null) return;
-      IStorageFile? file = await _filePickerService.SaveFilePickerAsync("Save Edited Save As", "sav");
-      if (file == null) return;
-      string outputPath = Path.GetFullPath(file.Path.LocalPath);
-      if (_loadedSaveSlotPath != null && string.Equals(outputPath, Path.GetFullPath(_loadedSaveSlotPath), StringComparison.OrdinalIgnoreCase))
-      {
-        LoadErrorText = "Choose a new output file so the loaded save remains unchanged.";
-        return;
-      }
-      try
-      {
-        _saveSlot.SaveMapEdits(outputPath);
-      }
-      catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
-      {
-        LoadErrorText = $"Could not create a new output save file: {ex.Message}";
-        return;
-      }
-      LoadErrorText = null;
     }
 
     private void DiscoverAllDemons()

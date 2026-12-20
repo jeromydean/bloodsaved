@@ -844,9 +844,7 @@
               <Button
                 Content="Set Map 100% Discovered"
                 Command="{Binding CompleteMapCommand}" />
-              <Button Content="Undo Room Change" Command="{Binding UndoMapRoomChangeCommand}" />
-              <Button Content="Save Edited Save As…" Command="{Binding SaveMapChangesAsCommand}" />
-              <TextBlock VerticalAlignment="Center" Text="Map progress:" />
+              <Button Content="Undo Room Change" Command="{Binding UndoMapRoomChangeCommand}" />              <TextBlock VerticalAlignment="Center" Text="Map progress:" />
               <TextBlock VerticalAlignment="Center" Text="{Binding MapTraversedRoomCount}" />
               <TextBlock VerticalAlignment="Center" Text="/" />
               <TextBlock VerticalAlignment="Center" Text="{Binding MapTotalRoomCount}" />
@@ -873,7 +871,7 @@
                 Text="    •"
                 FontWeight="Bold" />
               <Run
-                Text="Right click to save the map as an SVG file" />
+                Text="Right click to save the map as an SVG file or undiscover the room under the cursor" />
               <LineBreak />
             </TextBlock>
             <ScrollViewer
