@@ -46,7 +46,9 @@ Back up your save before editing.
 - On the **Quests** tab, check **Completed** for individual quests or right-click selected rows to complete them in bulk. This also updates the supporting save sections that control quest visibility and completion state.
 - On the **Demons** tab, check **Discovered** for individual demons or right-click selected rows to discover them in bulk. Discovering demons also unlocks associated shard names in Archives when the shard mapping is known.
 - On the **Stats** tab, **Unique Familiars Summoned** is capped at 11 (the number of familiar shard types in the game).
-- On the **Map** tab, use **Set Map 100% Discovered** to mark every room as visited, or right-click a room and choose **Undiscover Room Here** to clear that room's map discovery. **Undo Room Change** reverts room changes in reverse order. Save as usual to keep the changes. Ctrl+mouse wheel zooms, click-and-drag pans, and right-click exports the map as SVG.
+- On the **Map** tab, use **Set Map 100% Discovered** to mark every room as visited, then save. Ctrl+mouse wheel zooms and click-and-drag pans.
+- To hide individual rooms again, right-click a room on the map and choose **Undiscover Room Here**. **Undo Room Change** reverts room changes one at a time, newest first. Use **File → Save** as usual to keep the changes. Undiscovering clears the room from the map only; the room-visit counters in **Game Record** are left as they are.
+- Right-click the map and choose **Save As** to export it as an SVG file.
 - Food first-time consumption bonuses are preserved when you edit other values and save.
 
 ## 🛠️ Build from source
