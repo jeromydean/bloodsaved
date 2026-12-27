@@ -10,9 +10,8 @@ namespace BloodSaved.Parsing.Models
     public int Rank { get; set; }
     public float GradeValue { get; set; }
     public float RankValue { get; set; }
-    public int Unknown { get; set; }
 
-    /// <summary>16-byte inventory flag trailer (not used for skill shards).</summary>
+    /// <summary>16-byte inventory flag trailer.</summary>
     public byte[] FlagBytes { get; set; } = InventoryFlagBytes.CreateEmpty();
   }
 }

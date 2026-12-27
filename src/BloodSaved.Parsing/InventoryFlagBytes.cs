@@ -4,13 +4,16 @@ using BloodSaved.Parsing.Extensions;
 namespace BloodSaved.Parsing;
 
 /// <summary>
-/// Known semantics for the 16-byte inventory item flag trailer (non-skill-shard items).
+/// Known semantics for the 16-byte inventory item flag trailer.
 /// </summary>
 public static class InventoryFlagBytes
 {
   public const int Size = 16;
 
-  /// <summary>Food only: player received the First Time Bonus for this dish.</summary>
+  /// <summary>
+  /// Food only: player received the First Time Bonus for this dish.
+  /// The game shows an "eaten" icon for any item that has it set, including shards.
+  /// </summary>
   public const int FirstTimeFoodBonusOffset = 0;
 
   /// <summary>Item acquired / registered in the collection.</summary>
@@ -47,6 +50,17 @@ public static class InventoryFlagBytes
   {
     byte[] copy = CreateEmpty();
     bytes.CopyTo(copy);
+    return copy;
+  }
+
+  /// <summary>
+  /// Returns a copy with the eaten flag cleared. Clears the whole 32-bit value,
+  /// because earlier versions wrote ranks above 255 there.
+  /// </summary>
+  public static byte[] WithoutEatenFlag(ReadOnlySpan<byte> bytes)
+  {
+    byte[] copy = Copy(bytes);
+    copy.AsSpan(FirstTimeFoodBonusOffset, sizeof(int)).Clear();
     return copy;
   }
 

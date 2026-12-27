@@ -124,10 +124,7 @@ namespace BloodSaved.Parsing.Sections
               ItemId = itemId,
               Quantity = saveReader.ReadInt32(),
               Index = saveReader.ReadInt32(),
-              Rank = saveReader.ReadInt32(),
-              GradeValue = saveReader.ReadSingle(),
-              RankValue = saveReader.ReadSingle(),
-              Unknown = saveReader.ReadInt32()
+              FlagBytes = InventoryFlagBytes.Copy(saveReader.ReadBytes(InventoryFlagBytes.Size))
             });
           }
         }
@@ -191,7 +188,10 @@ namespace BloodSaved.Parsing.Sections
               saveWriter.WriteItemId(currentItem.ItemId);
               saveWriter.Write(currentItem.Quantity);
               saveWriter.Write(currentItemIndex);
-              saveWriter.Write(currentItem.FlagBytes);
+              //shards can't be eaten, so never write the flag that shows the eaten icon in game
+              saveWriter.Write(currentItem.ItemId.GetCategory() >= ItemCategory.ConjureShards
+                ? InventoryFlagBytes.WithoutEatenFlag(currentItem.FlagBytes)
+                : currentItem.FlagBytes);
 
               currentItemIndex++;
             }
@@ -220,10 +220,9 @@ namespace BloodSaved.Parsing.Sections
             saveWriter.WriteItemId(skillShard.ItemId);
             saveWriter.Write(skillShard.Quantity);
             saveWriter.Write(s);
-            saveWriter.Write(skillShard.Rank);
-            saveWriter.Write(skillShard.GradeValue);
-            saveWriter.Write(skillShard.RankValue);
-            saveWriter.Write(skillShard.Unknown);
+            //the rank and grade values are only stored in ShardPossession
+            //earlier versions wrote the rank over the eaten flag, so clear it to repair those saves
+            saveWriter.Write(InventoryFlagBytes.WithoutEatenFlag(skillShard.FlagBytes));
           }
         }
 

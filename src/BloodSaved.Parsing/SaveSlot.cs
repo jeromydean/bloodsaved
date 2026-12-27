@@ -715,25 +715,11 @@ namespace BloodSaved.Parsing
           item.FlagBytes = InventoryFlagBytes.ResolveForInventoryItem(item.ItemId, item.FlagBytes);
         }
 
-        if (item is SkillShard newSkillShard)
-        {
-          item.Rank = newSkillShard.Rank;
-          item.GradeValue = newSkillShard.GradeValue;
-          item.RankValue = newSkillShard.RankValue;
-        }
-
         Inventory.Items.Add(item);
         return;
       }
 
       existingItem.Quantity = item.Quantity;
-
-      if (item is SkillShard skillShard)
-      {
-        existingItem.Rank = skillShard.Rank;
-        existingItem.GradeValue = skillShard.GradeValue;
-        existingItem.RankValue = skillShard.RankValue;
-      }
 
       if (!InventoryFlagBytes.IsEmpty(item.FlagBytes))
       {
