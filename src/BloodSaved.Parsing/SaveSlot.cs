@@ -784,7 +784,7 @@ namespace BloodSaved.Parsing
         return;
       }
 
-      existingSkillShard.IsOn = skillShard.IsOn;
+      // IsOn is left alone: callers only edit grade and rank, so theirs is just the default.
       existingSkillShard.Quantity = skillShard.Quantity;
       existingSkillShard.GradeValue = skillShard.GradeValue;
       existingSkillShard.Rank = skillShard.Rank;

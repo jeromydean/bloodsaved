@@ -69,6 +69,10 @@ namespace BloodSaved.Parsing.Tests
       public const string BeforeArvantvilleWarpRoomEntry = "357dea583de46e8e07a583cf511959a9d32ab43fc1c30d65e443b141f6df0764";
       /// <summary>Repo-root Story_Slot0.sav — after first Arvantville warp-room entry.</summary>
       public const string AfterArvantvilleWarpRoomEntry = "4666bdb1dc78191287a7a2fe04f9396c71df5c716e695a057d8223dfadc862f4";
+      /// <summary>Late-game save whose Game Record has 848 alchemy dismantles.</summary>
+      public const string ManyAlchemyDismantles = "941cfa4e04c43f279d4a755c48092548465a3fe4f59a5bf1d2811c9bdfd5c8c3";
+      /// <summary>Late-game save with 8 hairstyle changes and 1 fairy song in its Game Record.</summary>
+      public const string HairStyleChangesAndFairySong = "6013d6aa9ba9970cbb6d00eb8130170fc8ae84acac7a79f5ce585a3994ba5c3a";
     }
 
     public static class RoundTripOk

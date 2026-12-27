@@ -4,7 +4,7 @@ BloodSaved (Bloodstained Save Editor) — a save game editor for [Bloodstained: 
 
 BloodSaved edits story-save data for Bloodstained: Ritual of the Night. Supported pages:
 
-- 📊 **Stats** — coins, experience, difficulty (Normal / Hard / Nightmare), max HP / MP / bullet bonuses, familiar experience, and archive counters from the in-game **Game Record** and **PC Record** (kills, room entries, quests, alchemy crafts, treasure boxes, unique familiars summoned, and more)
+- 📊 **Stats** — coins, experience, difficulty (Normal / Hard / Nightmare), max HP / MP / bullet bonuses, familiar experience, and archive counters from the in-game **Game Record** and **PC Record** (kills, room entries, quests, alchemy crafts, items disassembled, hairstyle changes, fairy songs, treasure boxes, unique familiars summoned, and more)
 - 🎒 **Inventory** — set quantities for items across all categories (weapons, gear, food, materials, books, keys, etc.)
 - 💎 **Shards** — set shard grade and rank, including skill shards
 - ⚔️ **Techniques** — mark individual techniques, or all the ones shown, as mastered; the editor applies the native in-game use counts, experience values, and codex entries needed for Archives listing and mastery
@@ -48,6 +48,7 @@ Back up your save before editing.
 - On the **Demons** page, check a demon to discover it, or use **Discover all shown** to discover everything in the current list. Discovering demons also unlocks associated shard names in Archives when the shard mapping is known.
 - On the **Stats** page, **Max HP bonus**, **Max MP bonus** and **Max bullet bonus** are added to the character's base values. Each in-game upgrade adds 20 HP, 10 MP or 5 bullets. The game caps total max HP and max MP at 9999 and bullet capacity at 999, so the bullet bonus stops at 970.
 - On the **Stats** page, **Unique familiars** is capped at 11 (the number of familiar shard types in the game).
+- On the **Stats** page, **Hairstyle Changes** and **Fairy Songs** can be set up to 999.
 - On the **Map** page, use **Discover whole map** to mark every room as visited, then save. Ctrl+mouse wheel zooms and click-and-drag pans.
 - To hide individual rooms again, right-click a room on the map and choose **Undiscover Room Here**. **Undo room change** reverts room changes one at a time, newest first. Use **Save** as usual to keep the changes. Undiscovering clears the room from the map only; the room-visit counters in **Game record** are left as they are.
 - Use **Export**, or right-click the map and choose **Save As**, to export it as an SVG file.

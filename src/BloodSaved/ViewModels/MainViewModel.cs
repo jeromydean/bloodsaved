@@ -46,6 +46,9 @@ namespace BloodSaved.ViewModels
     //the number of familiar shard types
     private const int MaxUniqueFamiliars = 11;
 
+    /// <summary>Limit for hairstyle changes and fairy songs. A higher number already in the save is kept.</summary>
+    private const int MaxRareActionCount = 999;
+
     private string? _loadedSaveSlotPath;
     private SaveSlot? _saveSlot;
     private readonly Stack<(int Index, bool PreviousState)> _mapRoomUndo = new();
@@ -114,6 +117,15 @@ namespace BloodSaved.ViewModels
 
     [ObservableProperty]
     private int _alchemyCraftCount;
+
+    [ObservableProperty]
+    private int _alchemyDismantleCount;
+
+    [ObservableProperty]
+    private int _totalHairStyleChange;
+
+    [ObservableProperty]
+    private int _totalListenFairySong;
 
     [ObservableProperty]
     private int _questClearCount;
@@ -345,10 +357,13 @@ namespace BloodSaved.ViewModels
         new(nameof(TotalSalesGold), "Sales gold", () => TotalSalesGold, v => TotalSalesGold = (int)v),
         new(nameof(QuestClearCount), "Quests cleared", () => QuestClearCount, v => QuestClearCount = (int)v),
         new(nameof(AlchemyCraftCount), "Alchemy crafts", () => AlchemyCraftCount, v => AlchemyCraftCount = (int)v),
+        new(nameof(AlchemyDismantleCount), "Items disassembled", () => AlchemyDismantleCount, v => AlchemyDismantleCount = (int)v),
         new(nameof(OpenTreasureBoxCount), "Treasure boxes", () => OpenTreasureBoxCount, v => OpenTreasureBoxCount = (int)v),
         new(nameof(DestroyedCandleCount), "Candles destroyed", () => DestroyedCandleCount, v => DestroyedCandleCount = (int)v),
         new(nameof(TotalBrokenWall), "Walls broken", () => TotalBrokenWall, v => TotalBrokenWall = (int)v),
         new(nameof(TotalOdChairAction), "OD chair actions", () => TotalOdChairAction, v => TotalOdChairAction = (int)v),
+        new(nameof(TotalHairStyleChange), "Hairstyle Changes", () => TotalHairStyleChange, v => TotalHairStyleChange = (int)v, maximum: () => Math.Max(MaxRareActionCount, TotalHairStyleChange)),
+        new(nameof(TotalListenFairySong), "Fairy Songs", () => TotalListenFairySong, v => TotalListenFairySong = (int)v, maximum: () => Math.Max(MaxRareActionCount, TotalListenFairySong)),
         new(nameof(BorrowBooksCount), "Books borrowed", () => BorrowBooksCount, v => BorrowBooksCount = (int)v),
         new(nameof(CookedDishesType), "Dish types cooked", () => CookedDishesType, v => CookedDishesType = (int)v),
         new(nameof(UniqueFamiliarsSummonedCount), "Unique familiars", () => UniqueFamiliarsSummonedCount, v => UniqueFamiliarsSummonedCount = (int)v, maximum: () => MaxUniqueFamiliars),
@@ -715,10 +730,13 @@ namespace BloodSaved.ViewModels
       BorrowBooksCount = gameRecord.BorrowBooksCount;
       CookedDishesType = gameRecord.CookedDishesType;
       AlchemyCraftCount = gameRecord.AlchemyCraftCount;
+      AlchemyDismantleCount = gameRecord.AlchemyDismantleCount;
       QuestClearCount = gameRecord.QuestClearCount;
       OpenTreasureBoxCount = gameRecord.OpenTreasureBoxCount;
       DestroyedCandleCount = gameRecord.DestroyedCandleCount;
       TotalOdChairAction = gameRecord.TotalODChairAction;
+      TotalHairStyleChange = gameRecord.TotalHairStyleChange;
+      TotalListenFairySong = gameRecord.TotalListenFairySong;
       TotalBrokenWall = gameRecord.TotalBrokenWall;
       TotalRoomInCount = gameRecord.TotalRoomInCount;
       TotalKillCount = gameRecord.TotalKillCount;
@@ -752,10 +770,13 @@ namespace BloodSaved.ViewModels
       gameRecord.BorrowBooksCount = BorrowBooksCount;
       gameRecord.CookedDishesType = CookedDishesType;
       gameRecord.AlchemyCraftCount = AlchemyCraftCount;
+      gameRecord.AlchemyDismantleCount = AlchemyDismantleCount;
       gameRecord.QuestClearCount = QuestClearCount;
       gameRecord.OpenTreasureBoxCount = OpenTreasureBoxCount;
       gameRecord.DestroyedCandleCount = DestroyedCandleCount;
       gameRecord.TotalODChairAction = TotalOdChairAction;
+      gameRecord.TotalHairStyleChange = TotalHairStyleChange;
+      gameRecord.TotalListenFairySong = TotalListenFairySong;
       gameRecord.TotalBrokenWall = TotalBrokenWall;
       gameRecord.TotalRoomInCount = TotalRoomInCount;
       gameRecord.TotalKillCount = TotalKillCount;

@@ -43,6 +43,26 @@ namespace BloodSaved.Parsing.Tests
     }
 
     [Fact]
+    public void EditingSkillShardsKeepsTheirIsOnValues()
+    {
+      // This fixture has IsOn set on the 36 passive skills, but not on the 5 movement skills.
+      SaveSlot saveSlot = SaveSlot.Load(TestSavePaths.Story(TestSavePaths.StorySaves.HairStyleChangesAndFairySong));
+      Dictionary<ItemId, bool> isOnBefore = saveSlot.ShardPossession.Skills.ToDictionary(s => s.ItemId, s => s.IsOn);
+      Assert.Equal(36, isOnBefore.Values.Count(isOn => isOn));
+      Assert.Equal(5, isOnBefore.Values.Count(isOn => !isOn));
+
+      saveSlot.AddOrUpdateInventory(isOnBefore.Keys.Select(itemId => new SkillShard { ItemId = itemId, Quantity = 9, Rank = 9 }));
+      SaveSlot reloaded = Reload(SaveDecrypted(saveSlot));
+
+      Assert.Equal(isOnBefore, reloaded.ShardPossession.Skills.ToDictionary(s => s.ItemId, s => s.IsOn));
+      Assert.All(reloaded.ShardPossession.Skills, skill =>
+      {
+        Assert.Equal(9, skill.Quantity);
+        Assert.Equal(9, skill.Rank);
+      });
+    }
+
+    [Fact]
     public void SavingClearsEatenFlagLeftOnSkillShardsByEarlierVersions()
     {
       // This fixture has the flag set on all 41 skill shards.

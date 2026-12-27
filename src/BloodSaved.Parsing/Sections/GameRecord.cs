@@ -44,13 +44,19 @@ namespace BloodSaved.Parsing.Sections
 
     public int AlchemyCraftCount { get; set; }
 
+    public int AlchemyDismantleCount { get; set; }
+
     public int QuestClearCount { get; set; }
 
     public int OpenTreasureBoxCount { get; set; }
 
     public int DestroyedCandleCount { get; set; }
 
+    public int TotalHairStyleChange { get; set; }
+
     public int TotalODChairAction { get; set; }
+
+    public int TotalListenFairySong { get; set; }
 
     public int TotalBrokenWall { get; set; }
 
@@ -67,6 +73,7 @@ namespace BloodSaved.Parsing.Sections
     SaveConstants.m_EatingDishesTypes,
     SaveConstants.m_LastEatingDish,
     SaveConstants.m_AlchemyCraftCount,
+    SaveConstants.m_AlchemyDismantleCount,
     SaveConstants.m_QuestClearCount,
     SaveConstants.m_OpenTreasureBoxCount,
     SaveConstants.m_DestroyedCandleCount,
@@ -76,7 +83,9 @@ namespace BloodSaved.Parsing.Sections
     SaveConstants.m_TotalRoomIn,
     SaveConstants.m_TotalBookshelfDiary,
     SaveConstants.m_TotalTipsOpened,
+    SaveConstants.m_TotalHairStyleChange,
     SaveConstants.m_TotalODChairAction,
+    SaveConstants.m_TotalListenFairySong,
     SaveConstants.m_TotalBrokenWall,
     SaveConstants.m_TotalRoomInCount,
     SaveConstants.m_TotalKillCount,
@@ -90,10 +99,13 @@ namespace BloodSaved.Parsing.Sections
     SaveConstants.m_BorrowBooksCount,
     SaveConstants.m_CookedDishesType,
     SaveConstants.m_AlchemyCraftCount,
+    SaveConstants.m_AlchemyDismantleCount,
     SaveConstants.m_QuestClearCount,
     SaveConstants.m_OpenTreasureBoxCount,
     SaveConstants.m_DestroyedCandleCount,
+    SaveConstants.m_TotalHairStyleChange,
     SaveConstants.m_TotalODChairAction,
+    SaveConstants.m_TotalListenFairySong,
     SaveConstants.m_TotalBrokenWall,
     SaveConstants.m_TotalRoomInCount,
     SaveConstants.m_TotalKillCount,
@@ -397,10 +409,13 @@ namespace BloodSaved.Parsing.Sections
         SaveConstants.m_BorrowBooksCount => BorrowBooksCount,
         SaveConstants.m_CookedDishesType => CookedDishesType,
         SaveConstants.m_AlchemyCraftCount => AlchemyCraftCount,
+        SaveConstants.m_AlchemyDismantleCount => AlchemyDismantleCount,
         SaveConstants.m_QuestClearCount => QuestClearCount,
         SaveConstants.m_OpenTreasureBoxCount => OpenTreasureBoxCount,
         SaveConstants.m_DestroyedCandleCount => DestroyedCandleCount,
+        SaveConstants.m_TotalHairStyleChange => TotalHairStyleChange,
         SaveConstants.m_TotalODChairAction => TotalODChairAction,
+        SaveConstants.m_TotalListenFairySong => TotalListenFairySong,
         SaveConstants.m_TotalBrokenWall => TotalBrokenWall,
         SaveConstants.m_TotalRoomInCount => TotalRoomInCount,
         SaveConstants.m_TotalKillCount => TotalKillCount,
@@ -505,6 +520,12 @@ namespace BloodSaved.Parsing.Sections
         return true;
       }
 
+      if (string.Equals(section.Name, SaveConstants.m_AlchemyDismantleCount, StringComparison.Ordinal))
+      {
+        WriteIntProperty(saveWriter, SaveConstants.m_AlchemyDismantleCount);
+        return true;
+      }
+
       if (string.Equals(section.Name, SaveConstants.m_QuestClearCount, StringComparison.Ordinal))
       {
         WriteIntProperty(saveWriter, SaveConstants.m_QuestClearCount);
@@ -523,9 +544,21 @@ namespace BloodSaved.Parsing.Sections
         return true;
       }
 
+      if (string.Equals(section.Name, SaveConstants.m_TotalHairStyleChange, StringComparison.Ordinal))
+      {
+        WriteIntProperty(saveWriter, SaveConstants.m_TotalHairStyleChange);
+        return true;
+      }
+
       if (string.Equals(section.Name, SaveConstants.m_TotalODChairAction, StringComparison.Ordinal))
       {
         WriteIntProperty(saveWriter, SaveConstants.m_TotalODChairAction);
+        return true;
+      }
+
+      if (string.Equals(section.Name, SaveConstants.m_TotalListenFairySong, StringComparison.Ordinal))
+      {
+        WriteIntProperty(saveWriter, SaveConstants.m_TotalListenFairySong);
         return true;
       }
 
@@ -704,6 +737,9 @@ namespace BloodSaved.Parsing.Sections
         case SaveConstants.m_AlchemyCraftCount:
           AlchemyCraftCount = value;
           break;
+        case SaveConstants.m_AlchemyDismantleCount:
+          AlchemyDismantleCount = value;
+          break;
         case SaveConstants.m_QuestClearCount:
           QuestClearCount = value;
           break;
@@ -713,8 +749,14 @@ namespace BloodSaved.Parsing.Sections
         case SaveConstants.m_DestroyedCandleCount:
           DestroyedCandleCount = value;
           break;
+        case SaveConstants.m_TotalHairStyleChange:
+          TotalHairStyleChange = value;
+          break;
         case SaveConstants.m_TotalODChairAction:
           TotalODChairAction = value;
+          break;
+        case SaveConstants.m_TotalListenFairySong:
+          TotalListenFairySong = value;
           break;
         case SaveConstants.m_TotalBrokenWall:
           TotalBrokenWall = value;

@@ -37,10 +37,13 @@
     public const string m_CookedDishesType = "m_CookedDishesType";
     public const string m_LastEatingDish = "m_LastEatingDish";
     public const string m_AlchemyCraftCount = "m_AlchemyCraftCount";
+    public const string m_AlchemyDismantleCount = "m_AlchemyDismantleCount";
     public const string m_QuestClearCount = "m_QuestClearCount";
     public const string m_OpenTreasureBoxCount = "m_OpenTreasureBoxCount";
     public const string m_DestroyedCandleCount = "m_DestroyedCandleCount";
+    public const string m_TotalHairStyleChange = "m_TotalHairStyleChange";
     public const string m_TotalODChairAction = "m_TotalODChairAction";
+    public const string m_TotalListenFairySong = "m_TotalListenFairySong";
     public const string m_TotalBrokenWall = "m_TotalBrokenWall";
     public const string m_TotalRoomInCount = "m_TotalRoomInCount";
     public const string m_TotalKillCount = "m_TotalKillCount";

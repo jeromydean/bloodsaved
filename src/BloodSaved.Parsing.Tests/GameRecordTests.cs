@@ -2387,5 +2387,197 @@ namespace BloodSaved.Parsing.Tests
         }
       }
     }
+
+    [Fact]
+    public void AlchemyDismantleCountReadsCorrectly()
+    {
+      SaveSlot saveSlot = SaveSlot.Load(TestSavePaths.Story(TestSavePaths.StorySaves.ManyAlchemyDismantles));
+
+      Assert.Equal(848, saveSlot.GameRecord!.AlchemyDismantleCount);
+    }
+
+    [Fact]
+    public void AlchemyDismantleCountPersistsThroughSave()
+    {
+      AssertAlchemyDismantleCountPersists(TestSavePaths.StorySaves.ManyAlchemyDismantles, 848, 849);
+    }
+
+    [Fact]
+    public void AlchemyDismantleCountCanBeSetToZero()
+    {
+      AssertAlchemyDismantleCountPersists(TestSavePaths.StorySaves.ManyAlchemyDismantles, 848, 0);
+    }
+
+    [Fact]
+    public void SaveWithoutAlchemyDismantleCountCanAddIt()
+    {
+      AssertAlchemyDismantleCountPersists(TestSavePaths.StorySaves.DenOfBehemoths, 0, 7);
+    }
+
+    [Fact]
+    public void EarlyGameSaveCanAddMissingAlchemyDismantleCount()
+    {
+      AssertAlchemyDismantleCountPersists(TestSavePaths.StorySaves.ArvantvilleNoCheatNoBonus, 0, 7);
+    }
+
+    [Fact]
+    public void AddedAlchemyDismantleCountIsWrittenRightAfterAlchemyCraftCount()
+    {
+      SaveSlot saveSlot = SaveSlot.Load(TestSavePaths.Story(TestSavePaths.StorySaves.DenOfBehemoths));
+      GameRecord gameRecord = saveSlot.GameRecord!;
+      byte[] expected =
+      [
+        .. BuildIntProperty("m_AlchemyCraftCount", gameRecord.AlchemyCraftCount),
+        .. BuildIntProperty("m_AlchemyDismantleCount", 7),
+      ];
+
+      gameRecord.AlchemyDismantleCount = 7;
+
+      Assert.True(gameRecord.Serialize().AsSpan().IndexOf(expected) >= 0);
+    }
+
+    [Fact]
+    public void UneditedAlchemyDismantleCountLeavesGameRecordUnchanged()
+    {
+      foreach (string save in new[] { TestSavePaths.StorySaves.ManyAlchemyDismantles, TestSavePaths.StorySaves.DenOfBehemoths })
+      {
+        string savePath = TestSavePaths.Story(save);
+        byte[] original = File.ReadAllBytes(savePath);
+        if (original[0] != (byte)'G')
+        {
+          original = SaveSlot.Crypt(original);
+        }
+
+        byte[] serialized = SaveSlot.Load(savePath).GameRecord!.Serialize();
+
+        Assert.True(original.AsSpan().IndexOf(serialized) >= 0);
+      }
+    }
+
+    [Fact]
+    public void HairStyleChangeAndFairySongCountsReadCorrectly()
+    {
+      GameRecord gameRecord = SaveSlot.Load(TestSavePaths.Story(TestSavePaths.StorySaves.HairStyleChangesAndFairySong)).GameRecord!;
+
+      Assert.Equal(8, gameRecord.TotalHairStyleChange);
+      Assert.Equal(1, gameRecord.TotalListenFairySong);
+    }
+
+    [Theory]
+    [InlineData(TestSavePaths.StorySaves.HairStyleChangesAndFairySong, 999, 998)]
+    [InlineData(TestSavePaths.StorySaves.HairStyleChangesAndFairySong, 0, 0)]
+    [InlineData(TestSavePaths.StorySaves.DenOfBehemoths, 999, 998)]
+    [InlineData(TestSavePaths.StorySaves.ArvantvilleNoCheatNoBonus, 999, 998)]
+    public void HairStyleChangeAndFairySongCountsPersistThroughSave(string save, int hairStyleChanges, int fairySongs)
+    {
+      string tempPath = Path.Combine(Path.GetTempPath(), $"bloodsaved-hair-song-test-{Guid.NewGuid():N}.sav");
+      try
+      {
+        SaveSlot saveSlot = SaveSlot.Load(TestSavePaths.Story(save));
+        GameRecord gameRecord = saveSlot.GameRecord!;
+        gameRecord.TotalHairStyleChange = hairStyleChanges;
+        gameRecord.TotalListenFairySong = fairySongs;
+        saveSlot.Save(tempPath);
+
+        GameRecord original = SaveSlot.Load(TestSavePaths.Story(save)).GameRecord!;
+        GameRecord reloaded = SaveSlot.Load(tempPath).GameRecord!;
+        Assert.Equal(hairStyleChanges, reloaded.TotalHairStyleChange);
+        Assert.Equal(fairySongs, reloaded.TotalListenFairySong);
+        Assert.Equal(original.TotalODChairAction, reloaded.TotalODChairAction);
+        Assert.Equal(original.TotalBrokenWall, reloaded.TotalBrokenWall);
+        Assert.Equal(original.TotalRoomInCount, reloaded.TotalRoomInCount);
+        Assert.Equal(original.TotalKillCount, reloaded.TotalKillCount);
+        Assert.Equal(original.TotalItem, reloaded.TotalItem);
+        Assert.Equal(original.TotalKill, reloaded.TotalKill);
+      }
+      finally
+      {
+        if (File.Exists(tempPath))
+        {
+          File.Delete(tempPath);
+        }
+      }
+    }
+
+    [Theory]
+    [InlineData(TestSavePaths.StorySaves.HairStyleChangesAndFairySong)]
+    [InlineData(TestSavePaths.StorySaves.DenOfBehemoths)]
+    public void HairStyleChangeAndFairySongCountsAreWrittenInGameOrder(string save)
+    {
+      GameRecord gameRecord = SaveSlot.Load(TestSavePaths.Story(save)).GameRecord!;
+      gameRecord.TotalHairStyleChange = 5;
+      gameRecord.TotalODChairAction = 6;
+      gameRecord.TotalListenFairySong = 7;
+      byte[] expected =
+      [
+        .. BuildIntProperty("m_TotalHairStyleChange", 5),
+        .. BuildIntProperty("m_TotalODChairAction", 6),
+        .. BuildIntProperty("m_TotalListenFairySong", 7),
+        .. BuildIntProperty("m_TotalBrokenWall", gameRecord.TotalBrokenWall),
+      ];
+
+      Assert.True(gameRecord.Serialize().AsSpan().IndexOf(expected) >= 0);
+    }
+
+    [Theory]
+    [InlineData(TestSavePaths.StorySaves.HairStyleChangesAndFairySong)]
+    [InlineData(TestSavePaths.StorySaves.DenOfBehemoths)]
+    public void UneditedHairStyleChangeAndFairySongCountsLeaveGameRecordUnchanged(string save)
+    {
+      string savePath = TestSavePaths.Story(save);
+      byte[] original = File.ReadAllBytes(savePath);
+      if (original[0] != (byte)'G')
+      {
+        original = SaveSlot.Crypt(original);
+      }
+
+      byte[] serialized = SaveSlot.Load(savePath).GameRecord!.Serialize();
+
+      Assert.True(original.AsSpan().IndexOf(serialized) >= 0);
+    }
+
+    private static byte[] BuildIntProperty(string name, int value)
+    {
+      return
+      [
+        .. BitConverter.GetBytes(name.Length + 1),
+        .. System.Text.Encoding.ASCII.GetBytes(name + "\0"),
+        .. BitConverter.GetBytes("IntProperty".Length + 1),
+        .. System.Text.Encoding.ASCII.GetBytes("IntProperty\0"),
+        .. BitConverter.GetBytes(4L),
+        0,
+        .. BitConverter.GetBytes(value),
+      ];
+    }
+
+    private static void AssertAlchemyDismantleCountPersists(string save, int expectedOriginal, int newValue)
+    {
+      string tempPath = Path.Combine(Path.GetTempPath(), $"bloodsaved-dismantle-count-test-{Guid.NewGuid():N}.sav");
+      try
+      {
+        SaveSlot saveSlot = SaveSlot.Load(TestSavePaths.Story(save));
+        GameRecord gameRecord = saveSlot.GameRecord!;
+        Assert.Equal(expectedOriginal, gameRecord.AlchemyDismantleCount);
+
+        gameRecord.AlchemyDismantleCount = newValue;
+        saveSlot.Save(tempPath);
+
+        GameRecord reloaded = SaveSlot.Load(tempPath).GameRecord!;
+        Assert.Equal(newValue, reloaded.AlchemyDismantleCount);
+        Assert.Equal(gameRecord.AlchemyCraftCount, reloaded.AlchemyCraftCount);
+        Assert.Equal(gameRecord.QuestClearCount, reloaded.QuestClearCount);
+        Assert.Equal(gameRecord.CookedDishesType, reloaded.CookedDishesType);
+        Assert.Equal(gameRecord.LastEatingDish, reloaded.LastEatingDish);
+        Assert.Equal(gameRecord.TotalItem, reloaded.TotalItem);
+        Assert.Equal(gameRecord.TotalKill, reloaded.TotalKill);
+      }
+      finally
+      {
+        if (File.Exists(tempPath))
+        {
+          File.Delete(tempPath);
+        }
+      }
+    }
   }
 }
