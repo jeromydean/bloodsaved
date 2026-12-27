@@ -1,0 +1,52 @@
+// Blood running down glass in front of the castle. Runs on the GPU through SkSL.
+// R: surface size in pixels, S: pixels per unit, t: seconds.
+uniform float2 R;
+uniform float S;
+uniform float t;
+uniform shader sharpT;
+uniform shader frostT;
+
+float h1(float n){return fract(sin(n*127.1)*43758.5453);}
+float3 h3(float2 p){float3 q=fract(float3(p.xyx)*float3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
+float dome(float2 d,float r){d.x*=1.+.32*max(-d.y/r,0.);d.y*=.82;float q=1.-dot(d,d)/(r*r);return q>0.?sqrt(q)*r:0.;}
+float smax(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return max(a,b)+h*h*k*.25*step(.01,min(a,b));}
+float beads(float2 p,float c,float dens,float sd){
+  float2 id=floor(p/c);float3 r=h3(id+sd);if(r.z>dens)return 0.;
+  float3 q=h3(id+sd+71.);float life=fract(t/(40.+50.*q.x)+q.y);
+  float g=smoothstep(0.,.12,life)*(1.-smoothstep(.86,1.,life));
+  float rad=c*mix(.07,.27,q.z*q.z)*g;if(rad<.4)return 0.;
+  float2 d=p-(id+.3+.4*r.xy)*c;float a=atan(d.y,d.x);d/=1.+.07*sin(2.*a+r.x*6.)+.04*sin(3.*a+r.y*6.);
+  return dome(d,rad);}
+float wob(float y,float ph){return sin(y/57.+ph)*.5+sin(y/23.+ph*2.3)*.16;}
+float runs(float2 p,float w,float rad0,float sd){
+  float i=floor(p.x/w),a=h1(i+sd),b=h1(i*1.7+sd+9.);
+  float tt=t/(34.+44.*a)+b,cy=floor(tt),f=fract(tt),q=h1(cy*3.1+i*7.7+sd);
+  if(q>.62)return 0.;
+  float e=h1(q*91.+i),k=h1(q*57.+i+3.),rad=rad0*(.6+.5*e);
+  float g=min(f/.72,1.),n=3.+floor(k*4.);g=g+sin(g*6.2832*n)/(6.2832*n)*.88;
+  float hy=g*mix(90.,(R.y/S+60.),k*k*1.15)-24.,ph=q*40.,fade=1.-smoothstep(.84,1.,f);
+  float xc=(i+.35+.3*e)*w,o=0.;
+  if(p.y<hy){float ds=hy-p.y;float tw=rad*(.24+.42*exp(-ds/46.)+.05*sin(p.y/17.+ph))*mix(1.,.6,clamp(ds/600.,0.,1.))*fade;
+    float x=(p.x-xc-wob(p.y,ph)*rad)/max(tw,.01);o=sqrt(max(0.,1.-x*x))*tw*.8;}
+  return smax(o,dome(p-float2(xc+wob(hy,ph)*rad,hy),rad*(.25+.75*fade)*step(.02,fade)),3.);}
+float field(float2 p){
+  float h=beads(p,17.,.22,1.);h=max(h,beads(p+7.,46.,.26,20.));h=max(h,beads(p+19.,97.,.13,50.)*.9);
+  h=smax(h,runs(p,92.,10.,3.),2.);h=smax(h,runs(p+31.,151.,13.,17.),2.);return h;}
+// Both pictures are 1440x900 and cover the surface, anchored to the top right.
+float2 place(float2 p){float2 v=R/S;float k=max(v.x/1440.,v.y/900.);return clamp(float2(p.x/k+1440.-v.x/k,p.y/k),float2(1.),float2(1439.,899.));}
+float3 sharp(float2 p){return float3(sharpT.eval(place(p)).rgb);}
+float3 frost(float2 p){return float3(frostT.eval(place(p)).rgb);}
+half4 main(float2 xy){
+  float2 p=xy/S;float e=.75;
+  float h=field(p),hx=field(p+float2(e,0.)),hy=field(p+float2(0.,e));
+  float sh=0.;sh+=field(p-float2(1.5,3.5));
+  float3 bg=frost(p)*.95*(1.-.5*clamp(sh/3.,0.,1.));
+  float m=clamp(h/1.1,0.,1.);
+  if(m>0.){float2 g=float2(hx-h,hy-h)/e;g=clamp(g,-4.,4.);float3 n=normalize(float3(-g,1.));
+    float th=clamp(h/11.,0.,1.);float3 rf=sharp(p-n.xy*70.);float l=dot(rf,float3(.33));
+    float3 c=mix(float3(.60,.045,.085),float3(.36,.012,.045),th)*(.6+1.1*l)+float3(.42,.12,.12)*pow(l,1.4);
+    float gl=pow(clamp(n.y*.75+n.x*.35,0.,1.),1.7);c+=float3(.58,.09,.11)*gl;
+    c*=1.-.6*pow(1.-n.z,2.)*(1.-gl);
+    float3 hv=normalize(float3(-.45,-.62,1.64));c+=float3(1.,.88,.86)*pow(max(dot(n,hv),0.),80.)*.9*clamp(h/2.2,0.,1.);
+    bg=mix(bg,c,m);}
+  return half4(half3(bg),1.);}

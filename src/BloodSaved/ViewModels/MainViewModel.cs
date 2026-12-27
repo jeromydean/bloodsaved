@@ -2,13 +2,15 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using BloodSaved.Models;
 using BloodSaved.Parsing;
 using BloodSaved.Parsing.Enums;
@@ -19,30 +21,42 @@ using BloodSaved.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkiaSharp;
-using Svg.Skia;
 
 namespace BloodSaved.ViewModels
 {
   public partial class MainViewModel : ViewModelBase
   {
-    private readonly IWindowService _windowService;
     private readonly IFilePickerService _filePickerService;
 
     private const double DefaultMapScale = 1d;
+    private const double MinMapScale = .25d;
+    private const double MaxMapScale = 10d;
+    private const double MapScaleButtonStep = .5d;
+    //the part of the 200x100 cell map that has rooms, with a margin of one cell
+    private const int MapFirstColumn = 1;
+    private const int MapFirstRow = 21;
+    private const int MapColumns = 120;
+    private const int MapRows = 51;
+    private const int MapCellWidth = 20;
+    private const int MapCellHeight = 10;
     private const double DefaultMaxHPBonusLimit = 9999d;
     private const double DefaultMaxMPBonusLimit = 9999d;
     //the game caps bullet capacity at 999, and the base capacity is 29
     private const int DefaultMaxBulletBonusLimit = 970;
+    //the number of familiar shard types
+    private const int MaxUniqueFamiliars = 11;
 
     private string? _loadedSaveSlotPath;
     private SaveSlot? _saveSlot;
     private readonly Stack<(int Index, bool PreviousState)> _mapRoomUndo = new();
     private int? _mapRoomAtPointer;
+    private HashSet<int> _savedMapRooms = new();
+    private bool _mapCompleted;
+    private EPBGameLevel _savedGameLevel;
+    private bool _summaryRefreshPending;
 
     [ObservableProperty]
     private string _loadErrorText;
-
-    private SKSvg? _mapSvg;
 
     [ObservableProperty]
     private SKPicture? _map;
@@ -151,44 +165,104 @@ namespace BloodSaved.ViewModels
     [ObservableProperty]
     private bool _itemsSelected;
 
-    private List<TechniqueModel>? _selectedTechniques = null;
+    [ObservableProperty]
+    private int _selectedItemCount;
 
     [ObservableProperty]
-    private bool _techniquesSelected;
-
-    private List<QuestModel>? _selectedQuests = null;
+    private int _selectedShardCount;
 
     [ObservableProperty]
-    private bool _questsSelected;
-
-    private List<DemonModel>? _selectedDemons = null;
+    [NotifyPropertyChangedFor(nameof(IsStatsSection))]
+    [NotifyPropertyChangedFor(nameof(IsInventorySection))]
+    [NotifyPropertyChangedFor(nameof(IsShardsSection))]
+    [NotifyPropertyChangedFor(nameof(IsTechniquesSection))]
+    [NotifyPropertyChangedFor(nameof(IsQuestsSection))]
+    [NotifyPropertyChangedFor(nameof(IsDemonsSection))]
+    [NotifyPropertyChangedFor(nameof(IsMapSection))]
+    [NotifyPropertyChangedFor(nameof(SectionTitle))]
+    [NotifyPropertyChangedFor(nameof(SectionSummary))]
+    private int _selectedSectionIndex;
 
     [ObservableProperty]
-    private bool _demonsSelected;
+    private CategoryModel? _selectedItemCategory;
+
+    [ObservableProperty]
+    private CategoryModel? _selectedShardCategory;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUnsavedChanges))]
+    [NotifyPropertyChangedFor(nameof(StatusText))]
+    private int _unsavedChangeCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText))]
+    private string? _lastSaveText;
+
+    [ObservableProperty]
+    private string? _loadedFileName;
+
+    private MainSection SelectedSection => (MainSection)SelectedSectionIndex;
+    public bool IsStatsSection => SelectedSection == MainSection.Stats;
+    public bool IsInventorySection => SelectedSection == MainSection.Inventory;
+    public bool IsShardsSection => SelectedSection == MainSection.Shards;
+    public bool IsTechniquesSection => SelectedSection == MainSection.Techniques;
+    public bool IsQuestsSection => SelectedSection == MainSection.Quests;
+    public bool IsDemonsSection => SelectedSection == MainSection.Demons;
+    public bool IsMapSection => SelectedSection == MainSection.Map;
+    public string SectionTitle => SelectedSection.ToString();
+
+    public string? SectionSummary => SelectedSection switch
+    {
+      MainSection.Inventory => $"{ItemCategories.Sum(c => c.OwnedCount):N0} of {InventoryItems.Count:N0} owned",
+      MainSection.Shards => $"{ShardCategories.Sum(c => c.OwnedCount):N0} of {Shards.Count:N0} owned",
+      MainSection.Techniques => $"{Techniques.Count(t => t.IsMastered)} of {Techniques.Count(t => t.HasMastery)} mastered",
+      MainSection.Quests => $"{Quests.Count(q => q.IsCompleted)} of {Quests.Count} completed",
+      MainSection.Demons => $"{Demons.Count(d => d.IsDiscovered)} of {Demons.Count} discovered",
+      MainSection.Map => $"{MapTraversedRoomCount:N0} of {MapTotalRoomCount:N0} rooms ({MapTraversedRoomCount / (double)MapTotalRoomCount:P1})",
+      _ => null
+    };
+
+    public bool HasUnsavedChanges => UnsavedChangeCount > 0;
+
+    public string StatusText => UnsavedChangeCount switch
+    {
+      0 => LastSaveText ?? "No changes",
+      1 => "1 unsaved change",
+      _ => $"{UnsavedChangeCount:N0} unsaved changes"
+    };
+
+    public string AppVersion => $"v{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
+
+    public IReadOnlyList<StatFieldModel> MainFields { get; }
+    public IReadOnlyList<StatFieldModel> RecordFields { get; }
+    public IReadOnlyList<CategoryModel> ItemCategories { get; }
+    public IReadOnlyList<CategoryModel> ShardCategories { get; }
+    public FilteredList<InventoryItemModel> ItemList { get; }
+    public FilteredList<InventoryItemModel> ShardList { get; }
+    public FilteredList<TechniqueModel> TechniqueList { get; }
+    public FilteredList<QuestModel> QuestList { get; }
+    public FilteredList<DemonModel> DemonList { get; }
 
     public ICommand OpenedCommand { get; private set; }
     public ICommand OpenCommand { get; private set; }
     public ICommand CloseCommand { get; private set; }
     public ICommand SaveCommand { get; private set; }
     public ICommand SaveAsCommand { get; private set; }
-    public ICommand ExitCommand { get; private set; }
-    public ICommand AboutCommand { get; private set; }
     public ICommand ShardSelectionChangedCommand { get; private set; }
     public ICommand SetSelectedShardGradeCommand { get; private set; }
     public ICommand SetSelectedShardRankCommand { get; private set; }
     public ICommand ItemSelectionChangedCommand { get; private set; }
     public ICommand SetSelectedItemQuantityCommand { get; private set; }
-    public ICommand TechniqueSelectionChangedCommand { get; private set; }
-    public ICommand MasterSelectedTechniquesCommand { get; private set; }
-    public ICommand QuestSelectionChangedCommand { get; private set; }
-    public ICommand CompleteSelectedQuestsCommand { get; private set; }
-    public ICommand DemonSelectionChangedCommand { get; private set; }
-    public ICommand DiscoverSelectedDemonsCommand { get; private set; }
+    public ICommand MasterVisibleTechniquesCommand { get; private set; }
+    public ICommand CompleteVisibleQuestsCommand { get; private set; }
+    public ICommand DiscoverVisibleDemonsCommand { get; private set; }
     public ICommand SaveMapAsCommand { get; private set; }
     public ICommand CompleteMapCommand { get; private set; }
     public ICommand UndiscoverMapRoomCommand { get; private set; }
     public ICommand UndoMapRoomChangeCommand { get; private set; }
-    public ICommand DiscoverAllDemonsCommand { get; private set; }
+    public ICommand RevertCommand { get; private set; }
+    public ICommand ZoomMapInCommand { get; private set; }
+    public ICommand ZoomMapOutCommand { get; private set; }
 
     public ObservableCollection<InventoryItemModel> InventoryItems { get; private set; }
     public ObservableCollection<InventoryItemModel> Shards { get; private set; }
@@ -198,19 +272,16 @@ namespace BloodSaved.ViewModels
     public ObservableCollection<QuestModel> Quests { get; private set; }
     public ObservableCollection<DemonModel> Demons { get; private set; }
 
-    public MainViewModel(IFilePickerService filePickerService,
-      IWindowService windowService)
+    public MainViewModel(IFilePickerService filePickerService)
     {
       _filePickerService = filePickerService;
-      _windowService = windowService;
 
       OpenedCommand = new AsyncRelayCommand(Initialize);
       OpenCommand = new AsyncRelayCommand(OpenFilePicker);
       CloseCommand = new RelayCommand(CloseSaveSlot);
       SaveCommand = new RelayCommand(SaveSaveSlot);
       SaveAsCommand = new AsyncRelayCommand<bool>(SaveAs);
-      ExitCommand = new RelayCommand(CloseApplication);
-      AboutCommand = new RelayCommand(ShowAbout);
+      RevertCommand = new RelayCommand(RevertChanges);
 
       SaveMapAsCommand = new AsyncRelayCommand<SKPicture?>(SaveMapAs);
       CompleteMapCommand = new RelayCommand(CompleteMap);
@@ -233,15 +304,11 @@ namespace BloodSaved.ViewModels
         _selectedItems.ForEach(s => s.Quantity = q);
       });
 
-      TechniqueSelectionChangedCommand = new RelayCommand<IList?>(SelectedTechniquesChanged);
-      MasterSelectedTechniquesCommand = new RelayCommand(MasterSelectedTechniques);
-
-      QuestSelectionChangedCommand = new RelayCommand<IList?>(SelectedQuestsChanged);
-      CompleteSelectedQuestsCommand = new RelayCommand(CompleteSelectedQuests);
-
-      DemonSelectionChangedCommand = new RelayCommand<IList?>(SelectedDemonsChanged);
-      DiscoverSelectedDemonsCommand = new RelayCommand(DiscoverSelectedDemons);
-      DiscoverAllDemonsCommand = new RelayCommand(DiscoverAllDemons);
+      MasterVisibleTechniquesCommand = new RelayCommand(MasterVisibleTechniques);
+      CompleteVisibleQuestsCommand = new RelayCommand(CompleteVisibleQuests);
+      DiscoverVisibleDemonsCommand = new RelayCommand(DiscoverVisibleDemons);
+      ZoomMapInCommand = new RelayCommand(() => MapScale = Math.Min(MapScale + MapScaleButtonStep, MaxMapScale));
+      ZoomMapOutCommand = new RelayCommand(() => MapScale = Math.Max(MapScale - MapScaleButtonStep, MinMapScale));
 
       InventoryItems = new ObservableCollection<InventoryItemModel>();
       Shards = new ObservableCollection<InventoryItemModel>();
@@ -250,57 +317,219 @@ namespace BloodSaved.ViewModels
       Techniques = new ObservableCollection<TechniqueModel>();
       Quests = new ObservableCollection<QuestModel>();
       Demons = new ObservableCollection<DemonModel>();
+
+      ItemList = new FilteredList<InventoryItemModel>(InventoryItems, i => i.ItemId.GetCategory() == SelectedItemCategory?.Category);
+      ShardList = new FilteredList<InventoryItemModel>(Shards, s => s.ItemId.GetCategory() == SelectedShardCategory?.Category);
+      TechniqueList = new FilteredList<TechniqueModel>(Techniques);
+      QuestList = new FilteredList<QuestModel>(Quests);
+      DemonList = new FilteredList<DemonModel>(Demons);
+
+      ItemCategory[] categories = Enum.GetValues<ItemId>().Select(i => i.GetCategory()).Distinct().Order().ToArray();
+      ItemCategories = categories.Where(c => c <= ItemCategory.Book).Select(c => new CategoryModel(c)).ToList();
+      ShardCategories = categories.Where(c => c >= ItemCategory.ConjureShards).Select(c => new CategoryModel(c)).ToList();
+      SelectedItemCategory = ItemCategories[0];
+      SelectedShardCategory = ShardCategories[0];
+
+      MainFields =
+      [
+        new(nameof(TotalCoins), "Coins", () => TotalCoins, v => TotalCoins = (int)v, increment: 100),
+        new(nameof(TotalExperience), "Experience", () => TotalExperience, v => TotalExperience = (int)v, increment: 1000),
+        new(nameof(AdditionalMaxHP), "Max HP bonus", () => AdditionalMaxHP, v => AdditionalMaxHP = v, increment: 20, maximum: () => MaxHPBonusLimit),
+        new(nameof(AdditionalMaxMP), "Max MP bonus", () => AdditionalMaxMP, v => AdditionalMaxMP = v, increment: 10, maximum: () => MaxMPBonusLimit),
+        new(nameof(AdditionalMaxBullet), "Max bullet bonus", () => AdditionalMaxBullet, v => AdditionalMaxBullet = (int)v, increment: 5, maximum: () => MaxBulletBonusLimit)
+      ];
+      RecordFields =
+      [
+        new(nameof(TotalKillCount), "Kills", () => TotalKillCount, v => TotalKillCount = (int)v),
+        new(nameof(TotalRoomInCount), "Room entries", () => TotalRoomInCount, v => TotalRoomInCount = (int)v),
+        new(nameof(TotalSalesGold), "Sales gold", () => TotalSalesGold, v => TotalSalesGold = (int)v),
+        new(nameof(QuestClearCount), "Quests cleared", () => QuestClearCount, v => QuestClearCount = (int)v),
+        new(nameof(AlchemyCraftCount), "Alchemy crafts", () => AlchemyCraftCount, v => AlchemyCraftCount = (int)v),
+        new(nameof(OpenTreasureBoxCount), "Treasure boxes", () => OpenTreasureBoxCount, v => OpenTreasureBoxCount = (int)v),
+        new(nameof(DestroyedCandleCount), "Candles destroyed", () => DestroyedCandleCount, v => DestroyedCandleCount = (int)v),
+        new(nameof(TotalBrokenWall), "Walls broken", () => TotalBrokenWall, v => TotalBrokenWall = (int)v),
+        new(nameof(TotalOdChairAction), "OD chair actions", () => TotalOdChairAction, v => TotalOdChairAction = (int)v),
+        new(nameof(BorrowBooksCount), "Books borrowed", () => BorrowBooksCount, v => BorrowBooksCount = (int)v),
+        new(nameof(CookedDishesType), "Dish types cooked", () => CookedDishesType, v => CookedDishesType = (int)v),
+        new(nameof(UniqueFamiliarsSummonedCount), "Unique familiars", () => UniqueFamiliarsSummonedCount, v => UniqueFamiliarsSummonedCount = (int)v, maximum: () => MaxUniqueFamiliars),
+        new(nameof(ContinuousJumpKickCount), "Jump kick streak", () => ContinuousJumpKickCount, v => ContinuousJumpKickCount = (int)v),
+        new(nameof(TotalMoveDistance), "Distance moved", () => TotalMoveDistance, v => TotalMoveDistance = v, decimals: 2),
+        new(nameof(TotalBackStepMoveDistance), "Back step distance", () => TotalBackStepMoveDistance, v => TotalBackStepMoveDistance = v, decimals: 2),
+        new(nameof(BloodSteeleAmount), "Blood stele amount", () => BloodSteeleAmount, v => BloodSteeleAmount = v, decimals: 2)
+      ];
+    }
+
+    private IEnumerable<StatFieldModel> StatFields => MainFields.Concat(RecordFields);
+
+    private IEnumerable<IListEntry> ListEntries => InventoryItems.Cast<IListEntry>()
+      .Concat(Shards)
+      .Concat(Techniques)
+      .Concat(Quests)
+      .Concat(Demons);
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+      base.OnPropertyChanged(e);
+
+      //the constructor sets properties before the fields exist
+      if (MainFields == null || RecordFields == null)
+      {
+        return;
+      }
+
+      StatFieldModel? field = StatFields.FirstOrDefault(f => string.Equals(f.PropertyName, e.PropertyName, StringComparison.Ordinal));
+      if (field != null || string.Equals(e.PropertyName, nameof(EPBGameLevel), StringComparison.Ordinal))
+      {
+        field?.Refresh();
+        QueueSummaryRefresh();
+      }
+    }
+
+    partial void OnSelectedItemCategoryChanged(CategoryModel? value)
+    {
+      if (value != null)
+      {
+        ItemList.SearchText = null;
+        ItemList.Refresh();
+      }
+    }
+
+    partial void OnSelectedShardCategoryChanged(CategoryModel? value)
+    {
+      if (value != null)
+      {
+        ShardList.SearchText = null;
+        ShardList.Refresh();
+      }
+    }
+
+    private void EntryChanged(object? sender, PropertyChangedEventArgs e)
+    {
+      if (string.Equals(e.PropertyName, nameof(IListEntry.IsModified), StringComparison.Ordinal))
+      {
+        QueueSummaryRefresh();
+      }
+    }
+
+    //a bulk edit changes hundreds of rows, so count once after all of them
+    private void QueueSummaryRefresh()
+    {
+      if (_summaryRefreshPending)
+      {
+        return;
+      }
+
+      _summaryRefreshPending = true;
+      Dispatcher.UIThread.Post(RefreshSummary);
+    }
+
+    private void RefreshSummary()
+    {
+      _summaryRefreshPending = false;
+      if (_saveSlot == null)
+      {
+        UnsavedChangeCount = 0;
+        return;
+      }
+
+      CountCategories(ItemCategories, InventoryItems);
+      CountCategories(ShardCategories, Shards);
+
+      int mapChanges = _saveSlot.GetMapRooms().Count(room => room.IsDiscovered != _savedMapRooms.Contains(room.Index));
+      if (_mapCompleted)
+      {
+        //completing the map also changes data other than the rooms
+        mapChanges = Math.Max(mapChanges, 1);
+      }
+
+      UnsavedChangeCount = MainFields.Count(f => f.IsModified)
+        + (HasGameRecord ? RecordFields.Count(f => f.IsModified) : 0)
+        + (EPBGameLevel != _savedGameLevel ? 1 : 0)
+        + FamiliarExperience.Count(f => f.IsModified)
+        + ListEntries.Count(e => e.IsModified)
+        + mapChanges;
+      if (HasUnsavedChanges)
+      {
+        LastSaveText = null;
+      }
+
+      OnPropertyChanged(nameof(SectionSummary));
+    }
+
+    private static void CountCategories(IEnumerable<CategoryModel> categories, IEnumerable<InventoryItemModel> items)
+    {
+      ILookup<ItemCategory, InventoryItemModel> itemsByCategory = items.ToLookup(i => i.ItemId.GetCategory());
+      foreach (CategoryModel category in categories)
+      {
+        category.TotalCount = itemsByCategory[category.Category].Count();
+        category.OwnedCount = itemsByCategory[category.Category].Count(i => i.IsHeld);
+      }
+    }
+
+    private void AcceptChanges()
+    {
+      foreach (StatFieldModel field in StatFields)
+      {
+        field.AcceptChanges();
+      }
+
+      foreach (FamiliarExperienceModel familiar in FamiliarExperience)
+      {
+        familiar.AcceptChanges();
+      }
+
+      foreach (IListEntry entry in ListEntries)
+      {
+        entry.AcceptChanges();
+      }
+
+      _savedGameLevel = EPBGameLevel;
+      _savedMapRooms = _saveSlot?.GetMapRooms().Where(room => room.IsDiscovered).Select(room => room.Index).ToHashSet() ?? new();
+      _mapCompleted = false;
+      RefreshSummary();
+    }
+
+    private void RevertChanges()
+    {
+      if (_loadedSaveSlotPath != null)
+      {
+        LoadSaveGame(_loadedSaveSlotPath);
+      }
     }
 
     private void SelectedItemsChanged(IList selectedItems)
     {
       _selectedItems = selectedItems.Cast<InventoryItemModel>().ToList();
       ItemsSelected = _selectedItems.Any();
+      SelectedItemCount = _selectedItems.Count;
     }
 
     private void SelectedShardsChanged(IList selectedShards)
     {
       _selectedShards = selectedShards.Cast<InventoryItemModel>().ToList();
       ShardsSelected = _selectedShards.Any();
+      SelectedShardCount = _selectedShards.Count;
     }
 
-    private void SelectedTechniquesChanged(IList? selectedTechniques)
+    private void MasterVisibleTechniques()
     {
-      _selectedTechniques = selectedTechniques?.Cast<TechniqueModel>().ToList() ?? [];
-      TechniquesSelected = _selectedTechniques.Any(technique => technique.HasMastery);
-    }
-
-    private void MasterSelectedTechniques()
-    {
-      foreach (TechniqueModel technique in _selectedTechniques?.Where(technique => technique.HasMastery) ?? [])
+      foreach (TechniqueModel technique in TechniqueList.Visible.Where(technique => technique.HasMastery))
       {
         technique.IsMastered = true;
       }
     }
 
-    private void SelectedQuestsChanged(IList? selectedQuests)
+    private void CompleteVisibleQuests()
     {
-      _selectedQuests = selectedQuests?.Cast<QuestModel>().ToList() ?? [];
-      QuestsSelected = _selectedQuests.Any();
-    }
-
-    private void CompleteSelectedQuests()
-    {
-      foreach (QuestModel quest in _selectedQuests ?? [])
+      foreach (QuestModel quest in QuestList.Visible)
       {
         quest.IsCompleted = true;
       }
     }
 
-    private void SelectedDemonsChanged(IList? selectedDemons)
+    private void DiscoverVisibleDemons()
     {
-      _selectedDemons = selectedDemons?.Cast<DemonModel>().ToList() ?? [];
-      DemonsSelected = _selectedDemons.Any();
-    }
-
-    private void DiscoverSelectedDemons()
-    {
-      foreach (DemonModel demon in _selectedDemons ?? [])
+      foreach (DemonModel demon in DemonList.Visible)
       {
         demon.IsDiscovered = true;
       }
@@ -374,9 +603,34 @@ namespace BloodSaved.ViewModels
 
         _mapRoomUndo.Clear();
         _mapRoomAtPointer = null;
+        MapScale = DefaultMapScale;
         RefreshMapView();
 
+        foreach (IListEntry entry in ListEntries)
+        {
+          entry.PropertyChanged += EntryChanged;
+        }
+
+        foreach (FamiliarExperienceModel familiar in FamiliarExperience)
+        {
+          familiar.PropertyChanged += EntryChanged;
+        }
+
+        if (!HasGameRecord && SelectedSection is (MainSection.Techniques or MainSection.Quests or MainSection.Demons))
+        {
+          SelectedSectionIndex = (int)MainSection.Stats;
+        }
+
+        LastSaveText = null;
+        AcceptChanges();
+        ItemList.Refresh();
+        ShardList.Refresh();
+        TechniqueList.Refresh();
+        QuestList.Refresh();
+        DemonList.Refresh();
+
         _loadedSaveSlotPath = path;
+        LoadedFileName = Path.GetFileName(path);
         IsSaveSlotLoaded = true;
       }
       catch(Exception ex)
@@ -585,11 +839,15 @@ namespace BloodSaved.ViewModels
     {
       WriteChanges();
       _saveSlot.Save(_loadedSaveSlotPath);
+      AcceptChanges();
+      LastSaveText = "Saved";
     }
 
     private async Task SaveAs(bool forceEncryption)
     {
-      IStorageFile? saveAsStorageFile = await _filePickerService.SaveFilePickerAsync($"Save {(forceEncryption ? "Encrypted" : "Decrypted")} As", "sav");
+      IStorageFile? saveAsStorageFile = await _filePickerService.SaveFilePickerAsync($"Save {(forceEncryption ? "Encrypted" : "Decrypted")} As",
+        "sav",
+        filters: new[] { new FilePickerFileType("Save Slot") { Patterns = new[] { "*.sav" } }, FilePickerFileTypes.All });
       if (saveAsStorageFile != null)
       {
         WriteChanges();
@@ -605,16 +863,16 @@ namespace BloodSaved.ViewModels
       }
 
       _saveSlot.SetMapFullyDiscovered();
+      _mapCompleted = true;
       _mapRoomUndo.Clear();
       RefreshMapView();
     }
 
     public void SetMapRoomPointerPosition(double xFraction, double yFraction)
     {
-      // SVG dimensions are 2440x1000; each map cell is 20x10 pixels.
-      int x = (int)(Math.Clamp(xFraction, 0, 0.999999) * 122);
-      int svgY = (int)(Math.Clamp(yFraction, 0, 0.999999) * 100);
-      int index = (99 - svgY) * 200 + x;
+      int x = MapFirstColumn + (int)(Math.Clamp(xFraction, 0, 0.999999) * MapColumns);
+      int row = MapFirstRow + (int)(Math.Clamp(yFraction, 0, 0.999999) * MapRows);
+      int index = (99 - row) * 200 + x;
       _mapRoomAtPointer = index;
     }
 
@@ -644,16 +902,6 @@ namespace BloodSaved.ViewModels
       RefreshMapView();
     }
 
-    private void DiscoverAllDemons()
-    {
-      foreach (DemonModel demon in Demons)
-      {
-        demon.IsDiscovered = true;
-      }
-
-      RefreshDiscoveredDemonCount();
-    }
-
     private void RefreshDiscoveredDemonCount()
     {
       DemonsDiscoveredCount = Demons.Count(demon => demon.IsDiscovered);
@@ -668,21 +916,35 @@ namespace BloodSaved.ViewModels
 
       MapTraversedRoomCount = _saveSlot.GetTraversedRoomCount();
 
-      Map?.Dispose();
-      _mapSvg?.Dispose();
-      using (MemoryStream mapStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(_saveSlot.GenerateSvgMap())))
-      {
-        _mapSvg = new SKSvg();
-        _mapSvg.Load(mapStream);
-      }
+      SKPicture? previousMap = Map;
+      Map = DrawMap(_saveSlot.GetMapRooms());
+      previousMap?.Dispose();
+      QueueSummaryRefresh();
+    }
 
-      MapScale = DefaultMapScale;
-      Map = _mapSvg.Picture;
+    private static SKPicture DrawMap(IEnumerable<MapRoom> rooms)
+    {
+      using (SKPictureRecorder recorder = new())
+      using (SKPaint discovered = new() { Color = new SKColor(125, 180, 255) })
+      using (SKPaint missing = new() { Color = new SKColor(122, 40, 58) })
+      {
+        SKCanvas canvas = recorder.BeginRecording(new SKRect(0, 0, MapColumns * MapCellWidth, MapRows * MapCellHeight));
+        foreach (MapRoom room in rooms)
+        {
+          float x = (room.X - MapFirstColumn) * MapCellWidth;
+          float y = (room.Y - MapFirstRow) * MapCellHeight;
+          canvas.DrawRect(x + 1, y + 1, MapCellWidth - 2, MapCellHeight - 2, room.IsDiscovered ? discovered : missing);
+        }
+
+        return recorder.EndRecording();
+      }
     }
 
     private async Task SaveMapAs(SKPicture? _)
     {
-      IStorageFile? saveAsStorageFile = await _filePickerService.SaveFilePickerAsync($"Save Map SVG As", "svg");
+      IStorageFile? saveAsStorageFile = await _filePickerService.SaveFilePickerAsync($"Save Map SVG As",
+        "svg",
+        filters: new[] { new FilePickerFileType("SVG Image") { Patterns = new[] { "*.svg" }, MimeTypes = new[] { "image/svg+xml" } } });
       if (saveAsStorageFile != null)
       {
         using(FileStream mapStream = new FileStream(saveAsStorageFile.Path.LocalPath, FileMode.Create))
@@ -704,33 +966,24 @@ namespace BloodSaved.ViewModels
       Techniques.Clear();
       Quests.Clear();
       Demons.Clear();
-      _selectedTechniques = null;
-      TechniquesSelected = false;
-      _selectedQuests = null;
-      QuestsSelected = false;
-      _selectedDemons = null;
-      DemonsSelected = false;
+      FamiliarExperience.Clear();
       DemonsDiscoveredCount = 0;
       HasGameRecord = false;
       Map?.Dispose();
       Map = null;
-      _mapSvg?.Dispose();
-      _mapSvg = null;
       MapScale = DefaultMapScale;
       _loadedSaveSlotPath = null;
-    }
-
-    public void ShowAbout()
-    {
-      _windowService.ShowDialog<AboutView>();
-    }
-
-    public void CloseApplication()
-    {
-      if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopApp)
-      {
-        desktopApp.Shutdown();
-      }
+      LoadedFileName = null;
+      LastSaveText = null;
+      SelectedSectionIndex = (int)MainSection.Stats;
+      ItemList.Reset();
+      ShardList.Reset();
+      TechniqueList.Reset();
+      QuestList.Reset();
+      DemonList.Reset();
+      SelectedItemCategory = ItemCategories[0];
+      SelectedShardCategory = ShardCategories[0];
+      RefreshSummary();
     }
   }
 }

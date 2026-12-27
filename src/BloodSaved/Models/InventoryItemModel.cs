@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace BloodSaved.Models
 {
-  public class InventoryItemModel : ObservableObject
+  public class InventoryItemModel : ObservableObject, IListEntry
   {
     private readonly ItemId _itemId;
     private readonly string _name;
@@ -15,6 +15,8 @@ namespace BloodSaved.Models
     private int? _rank;
     private byte[] _flagBytes;
     private bool _isDirty;
+    private int? _savedQuantity;
+    private int? _savedRank;
 
     public ItemId ItemId
     {
@@ -49,6 +51,9 @@ namespace BloodSaved.Models
           }
 
           _isDirty = true;
+          OnPropertyChanged(nameof(IsHeld));
+          OnPropertyChanged(nameof(IsQuantityModified));
+          OnPropertyChanged(nameof(IsModified));
         }
       } 
     }
@@ -61,6 +66,8 @@ namespace BloodSaved.Models
         if (SetProperty(ref _rank, value))
         {
           _isDirty = true;
+          OnPropertyChanged(nameof(IsRankModified));
+          OnPropertyChanged(nameof(IsModified));
         }
       }
     }
@@ -79,6 +86,25 @@ namespace BloodSaved.Models
       get => _isDirty;
     }
 
+    public string SearchDetail => _description;
+
+    public bool IsHeld => (_quantity ?? 0) > 0;
+
+    public bool IsQuantityModified => (_quantity ?? 0) != (_savedQuantity ?? 0);
+
+    public bool IsRankModified => (_rank ?? 0) != (_savedRank ?? 0);
+
+    public bool IsModified => IsQuantityModified || IsRankModified;
+
+    public void AcceptChanges()
+    {
+      _savedQuantity = _quantity;
+      _savedRank = _rank;
+      OnPropertyChanged(nameof(IsQuantityModified));
+      OnPropertyChanged(nameof(IsRankModified));
+      OnPropertyChanged(nameof(IsModified));
+    }
+
     public InventoryItemModel(ItemId itemId,
       int? quantity = 0,
       int? rank = 0,
@@ -90,6 +116,8 @@ namespace BloodSaved.Models
       _category = itemId.GetCategory().GetDescription();
       _quantity = quantity;
       _rank = rank;
+      _savedQuantity = quantity;
+      _savedRank = rank;
       _flagBytes = flagBytes != null
         ? InventoryFlagBytes.Copy(flagBytes)
         : InventoryFlagBytes.CreateEmpty();

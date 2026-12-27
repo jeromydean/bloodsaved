@@ -65,7 +65,8 @@ namespace BloodSaved.Services
           DefaultExtension = defaultExtension,
           Title = title,
           ShowOverwritePrompt = showOverwritePrompt,
-          SuggestedStartLocation = startLocation
+          SuggestedStartLocation = startLocation,
+          FileTypeChoices = filters?.ToArray()
         });
       }
 

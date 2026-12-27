@@ -156,6 +156,24 @@ namespace BloodSaved.Parsing
       return mapSvgData;
     }
 
+    /// <summary>Lists every map cell that has a room. X counts from the left and Y from the top.</summary>
+    public IReadOnlyList<MapRoom> GetMapRooms()
+    {
+      const int dataWidth = 200;
+      const int dataHeight = 100;
+
+      List<MapRoom> rooms = new List<MapRoom>(SaveConstants.TotalRooms);
+      for (int i = 0; i < SaveConstants.CompleteMap.Length; i++)
+      {
+        if (SaveConstants.CompleteMap[i] != 0)
+        {
+          rooms.Add(new MapRoom(i, i % dataWidth, dataHeight - (i / dataWidth) - 1, m_Traverse.TraverseData[i] != 0));
+        }
+      }
+
+      return rooms;
+    }
+
     public int GetTraversedRoomCount()
     {
       int traversedRoomCount = 0;

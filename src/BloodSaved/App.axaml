@@ -4,9 +4,13 @@
   x:Class="BloodSaved.App"
   xmlns:local="using:BloodSaved"
   RequestedThemeVariant="Dark">
-  <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#C4202F" RegionColor="#0D0A14" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+    <StyleInclude Source="avares://BloodSaved/Styles/Gothic.axaml"/>
   </Application.Styles>
 </Application>

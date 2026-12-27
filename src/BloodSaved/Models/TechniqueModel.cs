@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace BloodSaved.Models
 {
-  public class TechniqueModel : ObservableObject
+  public class TechniqueModel : ObservableObject, IListEntry
   {
     private readonly ArtsId _artsId;
     private readonly int _arrayIndex;
@@ -17,6 +17,7 @@ namespace BloodSaved.Models
     private int _codexOpenCount;
     private bool _isMastered;
     private bool _isDirty;
+    private bool _wasMastered;
 
     public ArtsId ArtsId => _artsId;
 
@@ -62,10 +63,24 @@ namespace BloodSaved.Models
         }
 
         _isDirty = true;
+        OnPropertyChanged(nameof(IsHeld));
+        OnPropertyChanged(nameof(IsModified));
       }
     }
 
     public bool IsDirty => _isDirty;
+
+    public string SearchDetail => ArtsIdKey;
+
+    public bool IsHeld => _isMastered;
+
+    public bool IsModified => _isMastered != _wasMastered;
+
+    public void AcceptChanges()
+    {
+      _wasMastered = _isMastered;
+      OnPropertyChanged(nameof(IsModified));
+    }
 
     public TechniqueModel(
       ArtsId artsId,
@@ -82,6 +97,7 @@ namespace BloodSaved.Models
       _experience = experience;
       _codexOpenCount = codexOpenCount;
       _isMastered = _hasMastery && TechniqueConstants.IsMasteredExperience(artsId, _experience);
+      _wasMastered = _isMastered;
     }
 
     private void EnsureCodexOpen()

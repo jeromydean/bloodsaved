@@ -3,6 +3,7 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using BloodSaved.ViewModels;
 
@@ -31,6 +32,15 @@ public partial class MainView : Window
     DataContext = dataContext;
     InitializeComponent();
     Title = $"BloodSaved (v{Assembly.GetExecutingAssembly().GetName().Version})";
+  }
+
+  private void SelectAllClick(object? sender, RoutedEventArgs e)
+  {
+    if (sender is Button { Tag: DataGrid grid })
+    {
+      grid.Focus();
+      grid.SelectAll();
+    }
   }
 
   private void MapPointerWheelChanged(object? sender, Avalonia.Input.PointerWheelEventArgs e)

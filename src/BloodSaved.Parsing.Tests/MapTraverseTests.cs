@@ -1,3 +1,5 @@
+using BloodSaved.Parsing.Models;
+
 namespace BloodSaved.Parsing.Tests
 {
   public class MapTraverseTests
@@ -45,6 +47,35 @@ namespace BloodSaved.Parsing.Tests
         Assert.Contains(warpRoom, completedRoomInfo);
         Assert.Contains(warpRoom, completedRoomIn);
       }
+    }
+
+    [Fact]
+    public void GetMapRoomsMatchesTraverseDataAndSvgPositions()
+    {
+      SaveSlot saveSlot = SaveSlot.Load(TestSavePaths.Story(TestSavePaths.StorySaves.ArvantvilleNoCheatNoBonus));
+
+      IReadOnlyList<MapRoom> rooms = saveSlot.GetMapRooms();
+      string svg = saveSlot.GenerateSvgMap();
+
+      Assert.Equal(1553, rooms.Count);
+      Assert.Equal(saveSlot.GetTraversedRoomCount(), rooms.Count(room => room.IsDiscovered));
+      Assert.All(rooms, room =>
+      {
+        string fill = room.IsDiscovered ? "completed" : "missing";
+        Assert.Contains($@"x=""{room.X * 20}"" y=""{room.Y * 10}"" fill=""url(#{fill})""", svg);
+      });
+    }
+
+    [Fact]
+    public void GetMapRoomsReflectsRoomChange()
+    {
+      SaveSlot saveSlot = SaveSlot.Load(TestSavePaths.Story(TestSavePaths.StorySaves.ArvantvilleNoCheatNoBonus));
+      MapRoom discovered = saveSlot.GetMapRooms().First(room => room.IsDiscovered);
+
+      saveSlot.SetMapRoomDiscovered(discovered.Index, false);
+
+      MapRoom changed = Assert.Single(saveSlot.GetMapRooms(), room => room.Index == discovered.Index);
+      Assert.Equal(discovered with { IsDiscovered = false }, changed);
     }
 
     [Fact]

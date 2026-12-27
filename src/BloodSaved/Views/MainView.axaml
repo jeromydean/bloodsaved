@@ -5,17 +5,28 @@
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   xmlns:viewModels="using:BloodSaved.ViewModels"
   xmlns:models="using:BloodSaved.Models"
+  xmlns:controls="using:BloodSaved.Controls"
   xmlns:converters="using:BloodSaved.Converters"
   xmlns:skControls="using:Avalonia.Controls.Skia"
   xmlns:i="clr-namespace:Avalonia.Xaml.Interactivity;assembly=Xaml.Behaviors.Interactivity"
   xmlns:ia="clr-namespace:Avalonia.Xaml.Interactions.Core;assembly=Xaml.Behaviors.Interactions"
   xmlns:s="clr-namespace:System;assembly=mscorlib"
   mc:Ignorable="d"
-  d:DesignWidth="800"
-  d:DesignHeight="450"
+  d:DesignWidth="1280"
+  d:DesignHeight="800"
+  Width="1280"
+  Height="800"
+  MinWidth="1040"
+  MinHeight="640"
+  WindowStartupLocation="CenterScreen"
   x:Class="BloodSaved.Views.MainView"
   x:DataType="viewModels:MainViewModel"
   Icon="/Assets/icon.ico"
+  Background="{StaticResource NightBrush}"
+  Foreground="{StaticResource TextBrush}"
+  FontFamily="{StaticResource TextFont}"
+  FontSize="16"
+  FontFeatures="lnum, tnum"
   Title="BloodSaved">
   <Window.Resources>
     <converters:StringIsNotNullOrEmptyToBooleanConverter
@@ -30,904 +41,811 @@
         Command="{Binding OpenedCommand, Mode=OneTime}" />
     </ia:EventTriggerBehavior>
   </i:Interaction.Behaviors>
-  <!--<Design.DataContext>
-    <viewModels:MainViewModel />
-  </Design.DataContext>-->
-  <DockPanel>
-    <DockPanel.Background>
-      <ImageBrush
-        Stretch="None"
-        Source="/Assets/background.png" />
-    </DockPanel.Background>
-    <Menu
-      DockPanel.Dock="Top">
-      <MenuItem
-        Header="_File">
-        <MenuItem
-          Header="_Open"
+  <Panel>
+    <controls:BloodGlass />
+
+    <!-- opening screen -->
+    <controls:GlassPanel
+      IsVisible="{Binding !IsSaveSlotLoaded}"
+      Margin="64"
+      Padding="40,34"
+      MaxWidth="580"
+      HorizontalAlignment="Left"
+      VerticalAlignment="Bottom">
+      <StackPanel Spacing="16">
+        <TextBlock Classes="title" FontSize="76" Margin="0,-14,0,-18" Text="BloodSaved" />
+        <TextBlock
+          Classes="muted"
+          FontSize="18"
+          TextWrapping="Wrap"
+          Text="Save editor for Bloodstained: Ritual of the Night. Open a story save to begin. System and classic mode saves aren't supported." />
+        <Button
+          Classes="pane blood"
+          MinHeight="46"
+          Padding="26,0"
+          FontSize="18"
+          FontWeight="Bold"
+          Content="Open story save"
           Command="{Binding OpenCommand}" />
-        <MenuItem
-          Header="_Close"
-          IsEnabled="{Binding IsSaveSlotLoaded}"
-          Command="{Binding CloseCommand}" />
-        <MenuItem
-          Header="_Save"
-          IsEnabled="{Binding IsSaveSlotLoaded}"
-          Command="{Binding SaveCommand}" />
-        <Separator />
-        <MenuItem
-          Header="Save _As"
-          IsEnabled="{Binding IsSaveSlotLoaded}">
-          <MenuItem.Items>
-            <MenuItem
-              Header="Save _Encrypted Version"
-              Command="{Binding SaveAsCommand}"
-              CommandParameter="{StaticResource TrueValue}" />
-            <MenuItem
-              Header="Save _Decrypted Version"
-              Command="{Binding SaveAsCommand}"
-              CommandParameter="{StaticResource FalseValue}" />
-          </MenuItem.Items>
-        </MenuItem>
-        <Separator />
-        <MenuItem
-          Header="_Exit"
-          Command="{Binding ExitCommand}" />
-      </MenuItem>
-      <MenuItem
-        Header="_About"
-        Command="{Binding AboutCommand}" />
-    </Menu>
-    <Grid>
-      <Grid.RowDefinitions>
-        <RowDefinition Height="*" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <TabControl
-        Grid.Row="0"
-        IsVisible="{Binding IsSaveSlotLoaded}"
-        Margin="5">
-        <TabControl.Styles>
-          <Style
-            Selector="Grid.TabPage">
-            <Setter Property="Background">
-              <SolidColorBrush Color="Black" Opacity=".75" />
-            </Setter>
-          </Style>
-        </TabControl.Styles>
-        <TabItem
-          Header="Stats">
-          <Grid
-            Classes="TabPage">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Label
-              Grid.Row="0"
-              Grid.Column="0"
-              VerticalContentAlignment="Center"
-              Content="Total Coins:" />
-            <NumericUpDown
-              Grid.Row="0"
-              Grid.Column="1"
-              Margin="5"
-              Value="{Binding TotalCoins}"
-              FormatString="N0"
-              Minimum="0"
-              Maximum="999999999"
-              HorizontalAlignment="Stretch" />
+        <TextBlock Classes="muted" Text="Back up your save before editing." />
+        <ScrollViewer
+          MaxHeight="200"
+          IsVisible="{Binding LoadErrorText, Converter={StaticResource StringIsNotNullOrEmptyToBooleanConverter}}">
+          <SelectableTextBlock
+            Foreground="#FF9A9A"
+            TextWrapping="Wrap"
+            Text="{Binding LoadErrorText}" />
+        </ScrollViewer>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding AppVersion}" />
+          <HyperlinkButton Classes="release" Content="Releases on GitHub" NavigateUri="https://github.com/jeromydean/bloodsaved/releases" />
+        </StackPanel>
+      </StackPanel>
+    </controls:GlassPanel>
 
-            <Label
-              Grid.Row="1"
-              Grid.Column="0"
-              VerticalContentAlignment="Center"
-              Content="Total Experience:" />
-            <NumericUpDown
-              Grid.Row="1"
-              Grid.Column="1"
-              Margin="5"
-              Value="{Binding TotalExperience}"
-              FormatString="N0"
-              Minimum="0"
-              Maximum="999999999"
-              HorizontalAlignment="Stretch" />
-
-            <Label
-              Grid.Row="2"
-              Grid.Column="0"
-              VerticalContentAlignment="Center"
-              Content="Difficulty:" />
-            <ComboBox
-              Grid.Row="2"
-              Grid.Column="1"
-              Margin="5"
-              ItemsSource="{Binding EPBGameLevels}"
-              SelectedItem="{Binding EPBGameLevel}" />
-
-            <Label
-              Grid.Row="3"
-              Grid.Column="0"
-              VerticalContentAlignment="Center"
-              Content="Max HP Bonus:" />
-            <NumericUpDown
-              Grid.Row="3"
-              Grid.Column="1"
-              Margin="5"
-              Value="{Binding AdditionalMaxHP}"
-              FormatString="N0"
-              Increment="20"
-              Minimum="0"
-              Maximum="{Binding MaxHPBonusLimit}"
-              HorizontalAlignment="Stretch" />
-
-            <Label
-              Grid.Row="4"
-              Grid.Column="0"
-              VerticalContentAlignment="Center"
-              Content="Max MP Bonus:" />
-            <NumericUpDown
-              Grid.Row="4"
-              Grid.Column="1"
-              Margin="5"
-              Value="{Binding AdditionalMaxMP}"
-              FormatString="N0"
-              Increment="10"
-              Minimum="0"
-              Maximum="{Binding MaxMPBonusLimit}"
-              HorizontalAlignment="Stretch" />
-
-            <Label
-              Grid.Row="5"
-              Grid.Column="0"
-              VerticalContentAlignment="Center"
-              Content="Max Bullet Bonus:" />
-            <NumericUpDown
-              Grid.Row="5"
-              Grid.Column="1"
-              Margin="5"
-              Value="{Binding AdditionalMaxBullet}"
-              FormatString="N0"
-              Increment="5"
-              Minimum="0"
-              Maximum="{Binding MaxBulletBonusLimit}"
-              HorizontalAlignment="Stretch" />
-
-            <ScrollViewer
-              Grid.Row="6"
-              Grid.Column="0"
-              Grid.ColumnSpan="2"
-              Margin="5,15,5,5"
-              IsVisible="{Binding HasGameRecord}"
-              VerticalScrollBarVisibility="Auto"
-              MaxHeight="320">
-              <StackPanel Spacing="5">
-                <TextBlock
-                  FontWeight="Bold"
-                  Text="Game Record" />
-                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-                  <Label Grid.Row="0" Grid.Column="0" VerticalContentAlignment="Center" Content="Total Kill Count:" />
-                  <NumericUpDown Grid.Row="0" Grid.Column="1" Margin="5,0,0,0" Value="{Binding TotalKillCount}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="1" Grid.Column="0" VerticalContentAlignment="Center" Content="Total Room Entries:" />
-                  <NumericUpDown Grid.Row="1" Grid.Column="1" Margin="5,0,0,0" Value="{Binding TotalRoomInCount}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="2" Grid.Column="0" VerticalContentAlignment="Center" Content="Total Sales Gold:" />
-                  <NumericUpDown Grid.Row="2" Grid.Column="1" Margin="5,0,0,0" Value="{Binding TotalSalesGold}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="3" Grid.Column="0" VerticalContentAlignment="Center" Content="Quests Cleared:" />
-                  <NumericUpDown Grid.Row="3" Grid.Column="1" Margin="5,0,0,0" Value="{Binding QuestClearCount}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="4" Grid.Column="0" VerticalContentAlignment="Center" Content="Alchemy Crafts:" />
-                  <NumericUpDown Grid.Row="4" Grid.Column="1" Margin="5,0,0,0" Value="{Binding AlchemyCraftCount}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="5" Grid.Column="0" VerticalContentAlignment="Center" Content="Treasure Boxes Opened:" />
-                  <NumericUpDown Grid.Row="5" Grid.Column="1" Margin="5,0,0,0" Value="{Binding OpenTreasureBoxCount}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="6" Grid.Column="0" VerticalContentAlignment="Center" Content="Candles Destroyed:" />
-                  <NumericUpDown Grid.Row="6" Grid.Column="1" Margin="5,0,0,0" Value="{Binding DestroyedCandleCount}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="7" Grid.Column="0" VerticalContentAlignment="Center" Content="Walls Broken:" />
-                  <NumericUpDown Grid.Row="7" Grid.Column="1" Margin="5,0,0,0" Value="{Binding TotalBrokenWall}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="8" Grid.Column="0" VerticalContentAlignment="Center" Content="OD Chair Actions:" />
-                  <NumericUpDown Grid.Row="8" Grid.Column="1" Margin="5,0,0,0" Value="{Binding TotalOdChairAction}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="9" Grid.Column="0" VerticalContentAlignment="Center" Content="Books Borrowed:" />
-                  <NumericUpDown Grid.Row="9" Grid.Column="1" Margin="5,0,0,0" Value="{Binding BorrowBooksCount}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="10" Grid.Column="0" VerticalContentAlignment="Center" Content="Dish Types Cooked:" />
-                  <NumericUpDown Grid.Row="10" Grid.Column="1" Margin="5,0,0,0" Value="{Binding CookedDishesType}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="11" Grid.Column="0" VerticalContentAlignment="Center" Content="Unique Familiars Summoned:" />
-                  <NumericUpDown Grid.Row="11" Grid.Column="1" Margin="5,0,0,0" Value="{Binding UniqueFamiliarsSummonedCount}" FormatString="N0" Minimum="0" Maximum="11" />
-                </Grid>
-                <TextBlock
-                  Margin="0,8,0,0"
-                  FontWeight="Bold"
-                  Text="PC Record" />
-                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
-                  <Label Grid.Row="0" Grid.Column="0" VerticalContentAlignment="Center" Content="Longest Jump Kick Streak:" />
-                  <NumericUpDown Grid.Row="0" Grid.Column="1" Margin="5,0,0,0" Value="{Binding ContinuousJumpKickCount}" FormatString="N0" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="1" Grid.Column="0" VerticalContentAlignment="Center" Content="Total Move Distance:" />
-                  <NumericUpDown Grid.Row="1" Grid.Column="1" Margin="5,0,0,0" Value="{Binding TotalMoveDistance}" FormatString="N2" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="2" Grid.Column="0" VerticalContentAlignment="Center" Content="Total Back Step Distance:" />
-                  <NumericUpDown Grid.Row="2" Grid.Column="1" Margin="5,0,0,0" Value="{Binding TotalBackStepMoveDistance}" FormatString="N2" Minimum="0" Maximum="999999999" />
-                  <Label Grid.Row="3" Grid.Column="0" VerticalContentAlignment="Center" Content="Blood Stele Amount:" />
-                  <NumericUpDown Grid.Row="3" Grid.Column="1" Margin="5,0,0,0" Value="{Binding BloodSteeleAmount}" FormatString="N2" Minimum="0" Maximum="999999999" />
-                </Grid>
-              </StackPanel>
-            </ScrollViewer>
-
-            <DataGrid
-              x:Name="FamiliarExperienceGrid"
-              Grid.Row="7"
-              Grid.Column="0"
-              Grid.ColumnSpan="2"
-              Margin="5,15,5,5"
-              ItemsSource="{Binding FamiliarExperience}">
-              <DataGrid.Columns>
-                <DataGridTextColumn
-                  Header="Familiar Name"
-                  Binding="{Binding Name}"
-                  IsReadOnly="true"
-                  Width="Auto" />
-                <DataGridTextColumn
-                  Header="Description"
-                  Binding="{Binding Description}"
-                  IsReadOnly="true"
-                  Width="*" />
-                <DataGridTemplateColumn
-                  SortMemberPath="Experience"
-                  Header="Experience"
-                  Width="125">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate
-                      DataType="models:FamiliarExperienceModel">
-                      <TextBlock
-                        Text="{Binding Experience}"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                  <DataGridTemplateColumn.CellEditingTemplate>
-                    <DataTemplate
-                      DataType="models:FamiliarExperienceModel">
-                      <NumericUpDown
-                        Value="{Binding Experience}"
-                        FormatString="N0"
-                        Minimum="0"
-                        Maximum="999999999"
-                        HorizontalAlignment="Stretch" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellEditingTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-
-          </Grid>
-        </TabItem>
-        <TabItem
-          Header="Inventory">
-          <Grid
-            Classes="TabPage">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <TextBlock
-              Grid.Row="0"
-              Margin="5"
-              HorizontalAlignment="Center">
-              <Run
-                Text="Tips:"
-                FontWeight="Bold" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Ctrl+A to select all" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Hold shift while clicking to select specific" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Right click to quickly set quantity of selected items" />
-            </TextBlock>
-            <DataGrid
-              x:Name="ItemsDataGrid"
-              Grid.Row="1"
-              CanUserReorderColumns="True"
-              CanUserResizeColumns="True"
-              CanUserSortColumns="True"
-              GridLinesVisibility="All"
-              BorderThickness="1"
-              BorderBrush="Gray"
-              ItemsSource="{Binding InventoryItems}">
-              <i:Interaction.Behaviors>
-                <ia:EventTriggerBehavior
-                  EventName="SelectionChanged">
-                  <ia:InvokeCommandAction
-                    Command="{Binding ItemSelectionChangedCommand}"
-                    CommandParameter="{Binding ElementName=ItemsDataGrid, Path=SelectedItems }" />
-                </ia:EventTriggerBehavior>
-              </i:Interaction.Behaviors>
-              <DataGrid.ContextMenu>
-                <ContextMenu>
-                  <MenuItem
-                    Header="Set Quantity"
-                    IsEnabled="{Binding ItemsSelected}">
-                    <MenuItem
-                      Header="9"
-                      Command="{Binding SetSelectedItemQuantityCommand}">
-                      <MenuItem.CommandParameter>
-                        <s:Int32>9</s:Int32>
-                      </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem
-                      Header="999"
-                      Command="{Binding SetSelectedItemQuantityCommand}">
-                      <MenuItem.CommandParameter>
-                        <s:Int32>999</s:Int32>
-                      </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem
-                      Header="9999"
-                      Command="{Binding SetSelectedItemQuantityCommand}">
-                      <MenuItem.CommandParameter>
-                        <s:Int32>9999</s:Int32>
-                      </MenuItem.CommandParameter>
-                    </MenuItem>
-                  </MenuItem>
-                </ContextMenu>
-              </DataGrid.ContextMenu>
-              <DataGrid.Columns>
-                <DataGridTextColumn
-                  Header="Category"
-                  Binding="{Binding Category}"
-                  IsReadOnly="true"
-                  Width="Auto" />
-                <DataGridTextColumn
-                  Header="Name"
-                  Binding="{Binding Name}"
-                  IsReadOnly="true"
-                  Width="Auto" />
-                <DataGridTextColumn
-                  Header="Description"
-                  Binding="{Binding Description}"
-                  IsReadOnly="true"
-                  Width="*" />
-                <DataGridTemplateColumn
-                  SortMemberPath="Quantity"
-                  Header="Quantity"
-                  Width="125">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate
-                      DataType="models:InventoryItemModel">
-                      <TextBlock
-                        Text="{Binding Quantity}"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                  <DataGridTemplateColumn.CellEditingTemplate>
-                    <DataTemplate
-                      DataType="models:InventoryItemModel">
-                      <NumericUpDown
-                        Value="{Binding Quantity}"
-                        FormatString="N0"
-                        Minimum="0"
-                        Maximum="9999"
-                        HorizontalAlignment="Stretch" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellEditingTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-          </Grid>
-        </TabItem>
-        <TabItem
-          Header="Shards">
-          <Grid
-            Classes="TabPage">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <TextBlock
-              Grid.Row="0"
-              Margin="5"
-              HorizontalAlignment="Center">
-              <Run
-                Text="Tips:"
-                FontWeight="Bold" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Ctrl+A to select all" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Hold shift while clicking to select specific" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Right click to quickly set grade/rank of selected shards" />
-            </TextBlock>
-            <DataGrid
-              x:Name="ShardsDataGrid"
-              Grid.Row="1"
-              CanUserReorderColumns="True"
-              CanUserResizeColumns="True"
-              CanUserSortColumns="True"
-              GridLinesVisibility="All"
-              BorderThickness="1"
-              BorderBrush="Gray"
-              ItemsSource="{Binding Shards}">
-              <i:Interaction.Behaviors>
-                <ia:EventTriggerBehavior
-                  EventName="SelectionChanged">
-                  <ia:InvokeCommandAction
-                    Command="{Binding ShardSelectionChangedCommand}"
-                    CommandParameter="{Binding ElementName=ShardsDataGrid, Path=SelectedItems }" />
-                </ia:EventTriggerBehavior>
-              </i:Interaction.Behaviors>
-              <DataGrid.ContextMenu>
-                <ContextMenu>
-                  <MenuItem
-                    Header="Set Grade"
-                    IsEnabled="{Binding ShardsSelected}">
-                    <MenuItem
-                      Header="9"
-                      Command="{Binding SetSelectedShardGradeCommand}">
-                      <MenuItem.CommandParameter>
-                        <s:Int32>9</s:Int32>
-                      </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem
-                      Header="999"
-                      Command="{Binding SetSelectedShardGradeCommand}">
-                      <MenuItem.CommandParameter>
-                        <s:Int32>999</s:Int32>
-                      </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem
-                      Header="9999"
-                      Command="{Binding SetSelectedShardGradeCommand}">
-                      <MenuItem.CommandParameter>
-                        <s:Int32>9999</s:Int32>
-                      </MenuItem.CommandParameter>
-                    </MenuItem>
-                  </MenuItem>
-                  <MenuItem
-                    Header="Set Rank"
-                    IsEnabled="{Binding ShardsSelected}">
-                    <MenuItem
-                      Header="9"
-                      Command="{Binding SetSelectedShardRankCommand}">
-                      <MenuItem.CommandParameter>
-                        <s:Int32>9</s:Int32>
-                      </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem
-                      Header="999"
-                      Command="{Binding SetSelectedShardRankCommand}">
-                      <MenuItem.CommandParameter>
-                        <s:Int32>999</s:Int32>
-                      </MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem
-                      Header="9999"
-                      Command="{Binding SetSelectedShardRankCommand}">
-                      <MenuItem.CommandParameter>
-                        <s:Int32>9999</s:Int32>
-                      </MenuItem.CommandParameter>
-                    </MenuItem>
-                  </MenuItem>
-                </ContextMenu>
-              </DataGrid.ContextMenu>
-              <DataGrid.Columns>
-                <DataGridTextColumn
-                  Header="Category"
-                  Binding="{Binding Category}"
-                  IsReadOnly="true"
-                  Width="Auto" />
-                <DataGridTextColumn
-                  Header="Name"
-                  Binding="{Binding Name}"
-                  IsReadOnly="true"
-                  Width="Auto" />
-                <DataGridTextColumn
-                  Header="Description"
-                  Binding="{Binding Description}"
-                  IsReadOnly="true"
-                  Width="*" />
-                <DataGridTemplateColumn
-                  SortMemberPath="Quantity"
-                  Header="Grade"
-                  Width="125">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate
-                      DataType="models:InventoryItemModel">
-                      <TextBlock
-                        Text="{Binding Quantity}"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                  <DataGridTemplateColumn.CellEditingTemplate>
-                    <DataTemplate
-                      DataType="models:InventoryItemModel">
-                      <NumericUpDown
-                        Value="{Binding Quantity}"
-                        FormatString="N0"
-                        Minimum="0"
-                        Maximum="9999"
-                        HorizontalAlignment="Stretch" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellEditingTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn
-                  SortMemberPath="Rank"
-                  Header="Rank"
-                  Width="125">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate
-                      DataType="models:InventoryItemModel">
-                      <TextBlock
-                        Text="{Binding Rank}"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                  <DataGridTemplateColumn.CellEditingTemplate>
-                    <DataTemplate DataType="models:InventoryItemModel">
-                      <NumericUpDown
-                        Value="{Binding Rank}"
-                        FormatString="N0"
-                        Minimum="0"
-                        Maximum="9999"
-                        HorizontalAlignment="Stretch" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellEditingTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-          </Grid>
-        </TabItem>
-        <TabItem
-          Header="Techniques"
-          IsVisible="{Binding HasGameRecord}">
-          <Grid
-            Classes="TabPage">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <TextBlock
-              Grid.Row="0"
-              Margin="5"
-              HorizontalAlignment="Center">
-              <Run
-                Text="Tips:"
-                FontWeight="Bold" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Ctrl+A to select all" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Right click to master selected techniques" />
-            </TextBlock>
-            <DataGrid
-              x:Name="TechniquesDataGrid"
-              Grid.Row="1"
-              ItemsSource="{Binding Techniques}"
-              CanUserReorderColumns="True"
-              CanUserResizeColumns="True"
-              CanUserSortColumns="True"
-              GridLinesVisibility="All"
-              BorderThickness="1"
-              BorderBrush="Gray"
-              Margin="5">
-              <i:Interaction.Behaviors>
-                <ia:EventTriggerBehavior
-                  EventName="SelectionChanged">
-                  <ia:InvokeCommandAction
-                    Command="{Binding TechniqueSelectionChangedCommand}"
-                    CommandParameter="{Binding ElementName=TechniquesDataGrid, Path=SelectedItems}" />
-                </ia:EventTriggerBehavior>
-              </i:Interaction.Behaviors>
-              <DataGrid.ContextMenu>
-                <ContextMenu>
-                  <MenuItem
-                    Header="Master Selected"
-                    IsEnabled="{Binding TechniquesSelected}"
-                    Command="{Binding MasterSelectedTechniquesCommand}" />
-                </ContextMenu>
-              </DataGrid.ContextMenu>
-              <DataGrid.Columns>
-                <DataGridTextColumn
-                  Header="Technique"
-                  Binding="{Binding Name}"
-                  IsReadOnly="true"
-                  Width="Auto" />
-                <DataGridTextColumn
-                  Header="ID"
-                  Binding="{Binding ArtsIdKey}"
-                  IsReadOnly="true"
-                  Width="80" />
-                <DataGridTemplateColumn
-                  SortMemberPath="IsMastered"
-                  Header="Mastered"
-                  Width="100"
-                  IsReadOnly="False">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate DataType="models:TechniqueModel">
-                      <CheckBox
-                        IsChecked="{Binding IsMastered, Mode=TwoWay}"
-                        IsEnabled="{Binding HasMastery}"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-          </Grid>
-        </TabItem>
-        <TabItem
-          Header="Quests"
-          IsVisible="{Binding HasGameRecord}">
-          <Grid
-            Classes="TabPage">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <TextBlock
-              Grid.Row="0"
-              Margin="5"
-              HorizontalAlignment="Center">
-              <Run
-                Text="Tips:"
-                FontWeight="Bold" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Ctrl+A to select all" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Right click to complete selected quests" />
-            </TextBlock>
-            <DataGrid
-              x:Name="QuestsDataGrid"
-              Grid.Row="1"
-              ItemsSource="{Binding Quests}"
-              CanUserReorderColumns="True"
-              CanUserResizeColumns="True"
-              CanUserSortColumns="True"
-              GridLinesVisibility="All"
-              BorderThickness="1"
-              BorderBrush="Gray"
-              Margin="5">
-              <i:Interaction.Behaviors>
-                <ia:EventTriggerBehavior
-                  EventName="SelectionChanged">
-                  <ia:InvokeCommandAction
-                    Command="{Binding QuestSelectionChangedCommand}"
-                    CommandParameter="{Binding ElementName=QuestsDataGrid, Path=SelectedItems}" />
-                </ia:EventTriggerBehavior>
-              </i:Interaction.Behaviors>
-              <DataGrid.ContextMenu>
-                <ContextMenu>
-                  <MenuItem
-                    Header="Complete Selected"
-                    IsEnabled="{Binding QuestsSelected}"
-                    Command="{Binding CompleteSelectedQuestsCommand}" />
-                </ContextMenu>
-              </DataGrid.ContextMenu>
-              <DataGrid.Columns>
-                <DataGridTextColumn
-                  Header="Category"
-                  Binding="{Binding Category}"
-                  IsReadOnly="true"
-                  Width="120" />
-                <DataGridTextColumn
-                  Header="Quest"
-                  Binding="{Binding Name}"
-                  IsReadOnly="true"
-                  Width="*" />
-                <DataGridTextColumn
-                  Header="ID"
-                  Binding="{Binding QuestId}"
-                  IsReadOnly="true"
-                  Width="160" />
-                <DataGridTemplateColumn
-                  SortMemberPath="IsCompleted"
-                  Header="Completed"
-                  Width="120"
-                  IsReadOnly="False">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate DataType="models:QuestModel">
-                      <CheckBox
-                        IsChecked="{Binding IsCompleted, Mode=TwoWay}"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-          </Grid>
-        </TabItem>
-        <TabItem
-          Header="Demons"
-          IsVisible="{Binding HasGameRecord}">
-          <Grid
-            Classes="TabPage">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <TextBlock
-              Grid.Row="0"
-              Margin="5"
-              HorizontalAlignment="Center">
-              <Run
-                Text="Tips:"
-                FontWeight="Bold" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Ctrl+A to select all" />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Right click to mark selected or all demons as discovered" />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="{Binding DemonsDiscoveredCount}" />
-              <Run
-                Text=" discovered" />
-            </TextBlock>
-            <DataGrid
-              x:Name="DemonsDataGrid"
-              Grid.Row="1"
-              ItemsSource="{Binding Demons}"
-              CanUserReorderColumns="True"
-              CanUserResizeColumns="True"
-              CanUserSortColumns="True"
-              GridLinesVisibility="All"
-              BorderThickness="1"
-              BorderBrush="Gray"
-              Margin="5">
-              <i:Interaction.Behaviors>
-                <ia:EventTriggerBehavior
-                  EventName="SelectionChanged">
-                  <ia:InvokeCommandAction
-                    Command="{Binding DemonSelectionChangedCommand}"
-                    CommandParameter="{Binding ElementName=DemonsDataGrid, Path=SelectedItems}" />
-                </ia:EventTriggerBehavior>
-              </i:Interaction.Behaviors>
-              <DataGrid.ContextMenu>
-                <ContextMenu>
-                  <MenuItem
-                    Header="Set Selected Discovered"
-                    IsEnabled="{Binding DemonsSelected}"
-                    Command="{Binding DiscoverSelectedDemonsCommand}" />
-                  <MenuItem
-                    Header="Set All Discovered"
-                    Command="{Binding DiscoverAllDemonsCommand}" />
-                </ContextMenu>
-              </DataGrid.ContextMenu>
-              <DataGrid.Columns>
-                <DataGridTextColumn
-                  Header="Demon"
-                  Binding="{Binding Name}"
-                  IsReadOnly="true"
-                  Width="*" />
-                <DataGridTextColumn
-                  Header="ID"
-                  Binding="{Binding DemonId}"
-                  IsReadOnly="true"
-                  Width="140" />
-                <DataGridTemplateColumn
-                  SortMemberPath="IsDiscovered"
-                  Header="Discovered"
-                  Width="120"
-                  IsReadOnly="False">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate DataType="models:DemonModel">
-                      <CheckBox
-                        IsChecked="{Binding IsDiscovered, Mode=TwoWay}"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-          </Grid>
-        </TabItem>
-        <TabItem
-          Header="Map">
-          <Grid
-            Classes="TabPage">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <StackPanel
-              Grid.Row="0"
-              Margin="5"
-              Orientation="Horizontal"
-              HorizontalAlignment="Center"
-              Spacing="10">
-              <Button
-                Content="Set Map 100% Discovered"
-                Command="{Binding CompleteMapCommand}" />
-              <Button Content="Undo Room Change" Command="{Binding UndoMapRoomChangeCommand}" />              <TextBlock VerticalAlignment="Center" Text="Map progress:" />
-              <TextBlock VerticalAlignment="Center" Text="{Binding MapTraversedRoomCount}" />
-              <TextBlock VerticalAlignment="Center" Text="/" />
-              <TextBlock VerticalAlignment="Center" Text="{Binding MapTotalRoomCount}" />
+    <!-- editor -->
+    <Grid
+      IsVisible="{Binding IsSaveSlotLoaded}"
+      Margin="20"
+      ColumnDefinitions="212,20,*"
+      RowDefinitions="Auto,*">
+      <controls:GlassPanel Grid.RowSpan="2">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Margin="17,16,17,14" Spacing="4">
+            <StackPanel Orientation="Horizontal">
+              <Viewbox Width="20" Height="28" Margin="0,0,9,0">
+                <Canvas Width="20" Height="28">
+                  <Path Fill="#D3222F" Data="F0 M10,0 C11.5,7 19,11.5 19,19 A9,9 0 0 1 1,19 C1,11.5 8.5,7 10,0 Z" />
+                  <Ellipse Canvas.Left="7.8" Canvas.Top="13.3" Width="12.4" Height="12.4" Fill="#120D19" />
+                </Canvas>
+              </Viewbox>
+              <TextBlock Classes="title" FontSize="27" VerticalAlignment="Center" Text="BloodSaved" />
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding AppVersion}" />
+              <HyperlinkButton Classes="release" Content="Releases" NavigateUri="https://github.com/jeromydean/bloodsaved/releases" />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel DockPanel.Dock="Bottom" Margin="16" Spacing="8">
+            <TextBlock Classes="muted small" TextTrimming="CharacterEllipsis" Text="{Binding LoadedFileName}" ToolTip.Tip="{Binding LoadedFileName}" />
+            <TextBlock Classes="muted small" Classes.gold="{Binding HasUnsavedChanges}" Text="{Binding StatusText}" />
+            <Button
+              Classes="pane blood"
+              MinHeight="42"
+              HorizontalAlignment="Stretch"
+              FontSize="17"
+              FontWeight="Bold"
+              Content="Save"
+              Command="{Binding SaveCommand}" />
+            <DropDownButton Classes="pane" HorizontalAlignment="Stretch" Content="Save as">
+              <DropDownButton.Flyout>
+                <MenuFlyout>
+                  <MenuItem
+                    Header="Encrypted copy"
+                    Command="{Binding SaveAsCommand}"
+                    CommandParameter="{StaticResource TrueValue}" />
+                  <MenuItem
+                    Header="Decrypted copy"
+                    Command="{Binding SaveAsCommand}"
+                    CommandParameter="{StaticResource FalseValue}" />
+                </MenuFlyout>
+              </DropDownButton.Flyout>
+            </DropDownButton>
+            <Grid ColumnDefinitions="*,8,*">
+              <Button
+                Classes="pane"
+                HorizontalAlignment="Stretch"
+                Padding="0"
+                Content="Revert"
+                IsEnabled="{Binding HasUnsavedChanges}">
+                <Button.Flyout>
+                  <Flyout>
+                    <StackPanel Spacing="10">
+                      <TextBlock Text="Undo everything since the last save?" />
+                      <Button Classes="pane blood" Content="Revert changes" Command="{Binding RevertCommand}" />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Button
+                Grid.Column="2"
+                Classes="pane"
+                HorizontalAlignment="Stretch"
+                Padding="0"
+                Content="Close"
+                IsVisible="{Binding !HasUnsavedChanges}"
+                Command="{Binding CloseCommand}" />
+              <Button
+                Grid.Column="2"
+                Classes="pane"
+                HorizontalAlignment="Stretch"
+                Padding="0"
+                Content="Close"
+                IsVisible="{Binding HasUnsavedChanges}">
+                <Button.Flyout>
+                  <Flyout>
+                    <StackPanel Spacing="10">
+                      <TextBlock Text="Close without saving your changes?" />
+                      <Button Classes="pane blood" Content="Close without saving" Command="{Binding CloseCommand}" />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+            </Grid>
+          </StackPanel>
+          <ListBox
+            Classes="plain nav"
+            AutomationProperties.Name="Sections"
+            SelectionMode="AlwaysSelected"
+            SelectedIndex="{Binding SelectedSectionIndex}">
+            <ListBoxItem>
+              <StackPanel Orientation="Horizontal">
+                <Viewbox><Path Data="M12,3 L19,6 V11 C19,16 16,19 12,21 C8,19 5,16 5,11 V6 Z" /></Viewbox>
+                <TextBlock Text="Stats" VerticalAlignment="Center" />
+              </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem>
+              <StackPanel Orientation="Horizontal">
+                <Viewbox><Path Data="M4,11 H20 V19 H4 Z M4,11 C4,7 7,5 12,5 C17,5 20,7 20,11 M12,10 V14" /></Viewbox>
+                <TextBlock Text="Inventory" VerticalAlignment="Center" />
+              </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem>
+              <StackPanel Orientation="Horizontal">
+                <Viewbox><Path Data="M12,2 L18,9 L12,22 L6,9 Z M6,9 H18" /></Viewbox>
+                <TextBlock Text="Shards" VerticalAlignment="Center" />
+              </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem IsVisible="{Binding HasGameRecord}">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox><Path Data="M20,4 L9,15 M20,4 L19,8 L11,17 M6,13 L11,18 M4,20 L8,16" /></Viewbox>
+                <TextBlock Text="Techniques" VerticalAlignment="Center" />
+              </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem IsVisible="{Binding HasGameRecord}">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox><Path Data="M6,4 H17 V17 A3,3 0 0 0 20,20 H9 A3,3 0 0 1 6,17 Z M9,8 H14 M9,12 H14" /></Viewbox>
+                <TextBlock Text="Quests" VerticalAlignment="Center" />
+              </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem IsVisible="{Binding HasGameRecord}">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox><Path Data="M5,3 C5,7 7,8 8,9 M19,3 C19,7 17,8 16,9 M12,7 C8,7 6,10 6,13 C6,16 8,17 9,18 V21 H15 V18 C16,17 18,16 18,13 C18,10 16,7 12,7 Z M9.5,13 V13.1 M14.5,13 V13.1" /></Viewbox>
+                <TextBlock Text="Demons" VerticalAlignment="Center" />
+              </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem>
+              <StackPanel Orientation="Horizontal">
+                <Viewbox><Path Data="M4,21 V9 L6,5 L8,9 V12 H16 V9 L18,5 L20,9 V21 Z M10,21 V17 A2,2 0 0 1 14,17 V21" /></Viewbox>
+                <TextBlock Text="Map" VerticalAlignment="Center" />
+              </StackPanel>
+            </ListBoxItem>
+          </ListBox>
+        </DockPanel>
+      </controls:GlassPanel>
+
+      <DockPanel Grid.Column="2" Margin="4,8,4,14">
+        <TextBlock
+          DockPanel.Dock="Right"
+          VerticalAlignment="Bottom"
+          Margin="0,0,0,4"
+          FontSize="18"
+          Effect="drop-shadow(0 1 5 #000000)"
+          Text="{Binding SectionSummary}" />
+        <TextBlock Classes="title" Text="{Binding SectionTitle}" />
+      </DockPanel>
+
+      <Panel Grid.Row="1" Grid.Column="2">
+        <Grid IsVisible="{Binding IsStatsSection}" ColumnDefinitions="*,16,290">
+          <ScrollViewer>
+            <StackPanel Spacing="14">
+              <controls:GlassPanel Padding="20,16,20,20">
+                <StackPanel Spacing="12">
+                  <TextBlock Classes="heading" Text="Miriam" />
+                  <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,14,Auto" ColumnSpacing="18">
+                    <ItemsControl Grid.ColumnSpan="3" Grid.RowSpan="3" ItemsSource="{Binding MainFields}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <UniformGrid Columns="3" Rows="2" ColumnSpacing="18" RowSpacing="14" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="models:StatFieldModel">
+                          <StackPanel Spacing="5">
+                            <DockPanel>
+                              <TextBlock Classes="gold small" DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding SavedText}" />
+                              <TextBlock Classes="muted" Text="{Binding Label}" />
+                            </DockPanel>
+                            <Grid ColumnDefinitions="*,Auto,Auto" Height="38">
+                              <controls:NumberBox
+                                Classes.modified="{Binding IsModified}"
+                                FontSize="18"
+                                CornerRadius="3,0,0,3"
+                                AutomationProperties.Name="{Binding Label}"
+                                Decimals="{Binding Decimals}"
+                                Maximum="{Binding Maximum}"
+                                Value="{Binding Value}" />
+                              <Button Grid.Column="1" Classes="pane step" Content="−" Command="{Binding DecreaseCommand}" AutomationProperties.Name="Decrease" />
+                              <Button Grid.Column="2" Classes="pane step" Content="+" Command="{Binding IncreaseCommand}" AutomationProperties.Name="Increase" />
+                            </Grid>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Grid.Row="2" Grid.Column="2" Spacing="5" VerticalAlignment="Bottom">
+                      <TextBlock Classes="muted" Text="Difficulty" />
+                      <Border BorderBrush="{StaticResource FieldEdgeBrush}" BorderThickness="1" CornerRadius="3" Height="38">
+                        <ListBox
+                          Classes="plain levels"
+                          AutomationProperties.Name="Difficulty"
+                          ItemsSource="{Binding EPBGameLevels}"
+                          SelectedItem="{Binding EPBGameLevel}">
+                          <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                          </ListBox.ItemsPanel>
+                        </ListBox>
+                      </Border>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </controls:GlassPanel>
+              <controls:GlassPanel Padding="20,16,20,20" IsVisible="{Binding HasGameRecord}">
+                <StackPanel Spacing="10">
+                  <TextBlock Classes="heading" Text="Game record" />
+                  <ItemsControl ItemsSource="{Binding RecordFields}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <UniformGrid Columns="4" ColumnSpacing="16" RowSpacing="11" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="models:StatFieldModel">
+                        <StackPanel Spacing="3" ToolTip.Tip="{Binding SavedText}">
+                          <TextBlock Classes="muted" FontSize="15" TextTrimming="CharacterEllipsis" Text="{Binding Label}" />
+                          <controls:NumberBox
+                            Classes.modified="{Binding IsModified}"
+                            AutomationProperties.Name="{Binding Label}"
+                            Decimals="{Binding Decimals}"
+                            Maximum="{Binding Maximum}"
+                            Value="{Binding Value}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </controls:GlassPanel>
+            </StackPanel>
+          </ScrollViewer>
+          <controls:GlassPanel Grid.Column="2" Padding="20,16" VerticalAlignment="Top">
+            <DockPanel>
+              <TextBlock Classes="heading" DockPanel.Dock="Top" Margin="0,0,0,8" Text="Familiar experience" />
+              <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding FamiliarExperience}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="models:FamiliarExperienceModel">
+                      <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,5">
+                        <DockPanel>
+                          <controls:NumberBox
+                            Classes.modified="{Binding IsModified}"
+                            DockPanel.Dock="Right"
+                            Width="112"
+                            TextAlignment="Right"
+                            AutomationProperties.Name="{Binding Name}"
+                            Value="{Binding Experience}" />
+                          <TextBlock VerticalAlignment="Center" Text="{Binding Name}" ToolTip.Tip="{Binding Description}" />
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </controls:GlassPanel>
+        </Grid>
+
+        <Grid IsVisible="{Binding IsInventorySection}" ColumnDefinitions="196,16,*">
+          <controls:GlassPanel VerticalAlignment="Top" Padding="0,8">
+            <ListBox
+              Classes="plain categories"
+              AutomationProperties.Name="Categories"
+              ItemsSource="{Binding ItemCategories}"
+              SelectedItem="{Binding SelectedItemCategory}">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="models:CategoryModel">
+                  <DockPanel>
+                    <TextBlock Classes="muted small" DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding CountText}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </controls:GlassPanel>
+          <controls:GlassPanel Grid.Column="2">
+              <DockPanel>
+              <Border Classes="bar" DockPanel.Dock="Top" BorderThickness="0,0,0,1">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0">
+                    <RadioButton Classes="pane" GroupName="ItemList" Content="All" IsChecked="{Binding ItemList.ShowAll}" />
+                    <RadioButton Classes="pane" GroupName="ItemList" Content="Owned" IsChecked="{Binding ItemList.ShowHeld}" />
+                    <RadioButton Classes="pane" GroupName="ItemList" Content="Missing" IsChecked="{Binding ItemList.ShowMissing}" />
+                  </StackPanel>
+                  <TextBox Classes="search" PlaceholderText="Search all items" Text="{Binding ItemList.SearchText}" />
+                </DockPanel>
+              </Border>
+              <Border Classes="bar bulk" Classes.active="{Binding ItemsSelected}" DockPanel.Dock="Bottom">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="18">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="muted" Text="Set quantity" VerticalAlignment="Center" />
+                      <Button Classes="pane" Content="9" Command="{Binding SetSelectedItemQuantityCommand}" IsEnabled="{Binding ItemsSelected}">
+                        <Button.CommandParameter><s:Int32>9</s:Int32></Button.CommandParameter>
+                      </Button>
+                      <Button Classes="pane" Content="999" Command="{Binding SetSelectedItemQuantityCommand}" IsEnabled="{Binding ItemsSelected}">
+                        <Button.CommandParameter><s:Int32>999</s:Int32></Button.CommandParameter>
+                      </Button>
+                      <Button Classes="pane" Content="9999" Command="{Binding SetSelectedItemQuantityCommand}" IsEnabled="{Binding ItemsSelected}">
+                        <Button.CommandParameter><s:Int32>9999</s:Int32></Button.CommandParameter>
+                      </Button>
+                    </StackPanel>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button Classes="pane" Content="Select all" Click="SelectAllClick" Tag="{Binding #ItemsDataGrid}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding SelectedItemCount, StringFormat='{}{0:N0} selected'}" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <Panel>
+                <DataGrid
+                  x:Name="ItemsDataGrid"
+                  SelectionMode="Extended"
+                  ItemsSource="{Binding ItemList.Visible}">
+                  <i:Interaction.Behaviors>
+                    <ia:EventTriggerBehavior EventName="SelectionChanged">
+                      <ia:InvokeCommandAction
+                        Command="{Binding ItemSelectionChangedCommand}"
+                        CommandParameter="{Binding #ItemsDataGrid.SelectedItems}" />
+                    </ia:EventTriggerBehavior>
+                  </i:Interaction.Behaviors>
+                  <DataGrid.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="Set Quantity" IsEnabled="{Binding ItemsSelected}">
+                        <MenuItem Header="9" Command="{Binding SetSelectedItemQuantityCommand}">
+                          <MenuItem.CommandParameter><s:Int32>9</s:Int32></MenuItem.CommandParameter>
+                        </MenuItem>
+                        <MenuItem Header="999" Command="{Binding SetSelectedItemQuantityCommand}">
+                          <MenuItem.CommandParameter><s:Int32>999</s:Int32></MenuItem.CommandParameter>
+                        </MenuItem>
+                        <MenuItem Header="9999" Command="{Binding SetSelectedItemQuantityCommand}">
+                          <MenuItem.CommandParameter><s:Int32>9999</s:Int32></MenuItem.CommandParameter>
+                        </MenuItem>
+                      </MenuItem>
+                    </ContextMenu>
+                  </DataGrid.ContextMenu>
+                  <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="44" CanUserSort="False" CanUserResize="False" CanUserReorder="False">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="models:InventoryItemModel">
+                          <CheckBox
+                            HorizontalAlignment="Center"
+                            MinWidth="0"
+                            Padding="0"
+                            AutomationProperties.Name="{Binding Name}"
+                            IsChecked="{Binding $parent[DataGridRow].IsSelected}" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn SortMemberPath="Name" Header="Name" Width="220">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="models:InventoryItemModel">
+                          <TextBlock
+                            Classes.missing="{Binding !IsHeld}"
+                            Margin="8,0"
+                            VerticalAlignment="Center"
+                            FontSize="17"
+                            FontWeight="Medium"
+                            TextTrimming="CharacterEllipsis"
+                            Text="{Binding Name}"
+                            ToolTip.Tip="{Binding Category}" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn SortMemberPath="Description" Header="Description" Width="*">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="models:InventoryItemModel">
+                          <TextBlock
+                            Classes="muted"
+                            Margin="8,0"
+                            VerticalAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            Text="{Binding Description}"
+                            ToolTip.Tip="{Binding Description}" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                  <DataGridTemplateColumn SortMemberPath="Quantity" Header="Quantity" Width="128">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate DataType="models:InventoryItemModel">
+                        <controls:NumberBox
+                          Classes.modified="{Binding IsQuantityModified}"
+                          Margin="4,0,22,0"
+                          VerticalAlignment="Center"
+                          TextAlignment="Right"
+                          PlaceholderText="0"
+                          Maximum="9999"
+                          AutomationProperties.Name="Quantity"
+                          Value="{Binding Quantity}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Classes="muted" Margin="20,56" IsVisible="{Binding ItemList.IsEmpty}" Text="Nothing matches. Clear the search or show all." />
+              </Panel>
+              </DockPanel>
+          </controls:GlassPanel>
+        </Grid>
+
+        <Grid IsVisible="{Binding IsShardsSection}" RowDefinitions="Auto,14,*">
+          <ListBox
+            Classes="plain windows"
+            Margin="-6,0"
+            AutomationProperties.Name="Shard types"
+            ItemsSource="{Binding ShardCategories}"
+            SelectedItem="{Binding SelectedShardCategory}">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Rows="1" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="models:CategoryModel">
+                <controls:GlassPanel Padding="12,12,12,8">
+                  <StackPanel Spacing="8">
+                    <controls:StainedGlassWindow
+                      HorizontalAlignment="Center"
+                      Category="{Binding Category}"
+                      Fraction="{Binding Fraction}" />
+                    <DockPanel>
+                      <TextBlock Classes="muted" DockPanel.Dock="Right" FontSize="15" Text="{Binding CountText}" />
+                      <TextBlock FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                    </DockPanel>
+                  </StackPanel>
+                </controls:GlassPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <controls:GlassPanel Grid.Row="2">
+              <DockPanel>
+              <Border Classes="bar" DockPanel.Dock="Top" BorderThickness="0,0,0,1">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0">
+                    <RadioButton Classes="pane" GroupName="ShardList" Content="All" IsChecked="{Binding ShardList.ShowAll}" />
+                    <RadioButton Classes="pane" GroupName="ShardList" Content="Owned" IsChecked="{Binding ShardList.ShowHeld}" />
+                    <RadioButton Classes="pane" GroupName="ShardList" Content="Missing" IsChecked="{Binding ShardList.ShowMissing}" />
+                  </StackPanel>
+                  <TextBox Classes="search" PlaceholderText="Search all shards" Text="{Binding ShardList.SearchText}" />
+                </DockPanel>
+              </Border>
+              <Border Classes="bar bulk" Classes.active="{Binding ShardsSelected}" DockPanel.Dock="Bottom">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="18">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="muted" Text="Grade" VerticalAlignment="Center" />
+                      <Button Classes="pane" Content="9" Command="{Binding SetSelectedShardGradeCommand}" IsEnabled="{Binding ShardsSelected}">
+                        <Button.CommandParameter><s:Int32>9</s:Int32></Button.CommandParameter>
+                      </Button>
+                      <Button Classes="pane" Content="999" Command="{Binding SetSelectedShardGradeCommand}" IsEnabled="{Binding ShardsSelected}">
+                        <Button.CommandParameter><s:Int32>999</s:Int32></Button.CommandParameter>
+                      </Button>
+                      <Button Classes="pane" Content="9999" Command="{Binding SetSelectedShardGradeCommand}" IsEnabled="{Binding ShardsSelected}">
+                        <Button.CommandParameter><s:Int32>9999</s:Int32></Button.CommandParameter>
+                      </Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="muted" Text="Rank" VerticalAlignment="Center" />
+                      <Button Classes="pane" Content="9" Command="{Binding SetSelectedShardRankCommand}" IsEnabled="{Binding ShardsSelected}">
+                        <Button.CommandParameter><s:Int32>9</s:Int32></Button.CommandParameter>
+                      </Button>
+                      <Button Classes="pane" Content="999" Command="{Binding SetSelectedShardRankCommand}" IsEnabled="{Binding ShardsSelected}">
+                        <Button.CommandParameter><s:Int32>999</s:Int32></Button.CommandParameter>
+                      </Button>
+                      <Button Classes="pane" Content="9999" Command="{Binding SetSelectedShardRankCommand}" IsEnabled="{Binding ShardsSelected}">
+                        <Button.CommandParameter><s:Int32>9999</s:Int32></Button.CommandParameter>
+                      </Button>
+                    </StackPanel>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button Classes="pane" Content="Select all" Click="SelectAllClick" Tag="{Binding #ShardsDataGrid}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding SelectedShardCount, StringFormat='{}{0:N0} selected'}" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <Panel>
+                <DataGrid
+                  x:Name="ShardsDataGrid"
+                  SelectionMode="Extended"
+                  ItemsSource="{Binding ShardList.Visible}">
+                  <i:Interaction.Behaviors>
+                    <ia:EventTriggerBehavior EventName="SelectionChanged">
+                      <ia:InvokeCommandAction
+                        Command="{Binding ShardSelectionChangedCommand}"
+                        CommandParameter="{Binding #ShardsDataGrid.SelectedItems}" />
+                    </ia:EventTriggerBehavior>
+                  </i:Interaction.Behaviors>
+                  <DataGrid.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="Set Grade" IsEnabled="{Binding ShardsSelected}">
+                        <MenuItem Header="9" Command="{Binding SetSelectedShardGradeCommand}">
+                          <MenuItem.CommandParameter><s:Int32>9</s:Int32></MenuItem.CommandParameter>
+                        </MenuItem>
+                        <MenuItem Header="999" Command="{Binding SetSelectedShardGradeCommand}">
+                          <MenuItem.CommandParameter><s:Int32>999</s:Int32></MenuItem.CommandParameter>
+                        </MenuItem>
+                        <MenuItem Header="9999" Command="{Binding SetSelectedShardGradeCommand}">
+                          <MenuItem.CommandParameter><s:Int32>9999</s:Int32></MenuItem.CommandParameter>
+                        </MenuItem>
+                      </MenuItem>
+                      <MenuItem Header="Set Rank" IsEnabled="{Binding ShardsSelected}">
+                        <MenuItem Header="9" Command="{Binding SetSelectedShardRankCommand}">
+                          <MenuItem.CommandParameter><s:Int32>9</s:Int32></MenuItem.CommandParameter>
+                        </MenuItem>
+                        <MenuItem Header="999" Command="{Binding SetSelectedShardRankCommand}">
+                          <MenuItem.CommandParameter><s:Int32>999</s:Int32></MenuItem.CommandParameter>
+                        </MenuItem>
+                        <MenuItem Header="9999" Command="{Binding SetSelectedShardRankCommand}">
+                          <MenuItem.CommandParameter><s:Int32>9999</s:Int32></MenuItem.CommandParameter>
+                        </MenuItem>
+                      </MenuItem>
+                    </ContextMenu>
+                  </DataGrid.ContextMenu>
+                  <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="44" CanUserSort="False" CanUserResize="False" CanUserReorder="False">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="models:InventoryItemModel">
+                          <CheckBox
+                            HorizontalAlignment="Center"
+                            MinWidth="0"
+                            Padding="0"
+                            AutomationProperties.Name="{Binding Name}"
+                            IsChecked="{Binding $parent[DataGridRow].IsSelected}" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn SortMemberPath="Name" Header="Name" Width="220">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="models:InventoryItemModel">
+                          <TextBlock
+                            Classes.missing="{Binding !IsHeld}"
+                            Margin="8,0"
+                            VerticalAlignment="Center"
+                            FontSize="17"
+                            FontWeight="Medium"
+                            TextTrimming="CharacterEllipsis"
+                            Text="{Binding Name}"
+                            ToolTip.Tip="{Binding Category}" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn SortMemberPath="Description" Header="Description" Width="*">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="models:InventoryItemModel">
+                          <TextBlock
+                            Classes="muted"
+                            Margin="8,0"
+                            VerticalAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            Text="{Binding Description}"
+                            ToolTip.Tip="{Binding Description}" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                  <DataGridTemplateColumn SortMemberPath="Quantity" Header="Grade" Width="110">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate DataType="models:InventoryItemModel">
+                        <controls:NumberBox
+                          Classes.modified="{Binding IsQuantityModified}"
+                          Margin="4,0"
+                          VerticalAlignment="Center"
+                          TextAlignment="Right"
+                          PlaceholderText="0"
+                          Maximum="9999"
+                          AutomationProperties.Name="Grade"
+                          Value="{Binding Quantity}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn SortMemberPath="Rank" Header="Rank" Width="128">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate DataType="models:InventoryItemModel">
+                        <controls:NumberBox
+                          Classes.modified="{Binding IsRankModified}"
+                          Margin="4,0,22,0"
+                          VerticalAlignment="Center"
+                          TextAlignment="Right"
+                          PlaceholderText="0"
+                          Maximum="9999"
+                          AutomationProperties.Name="Rank"
+                          Value="{Binding Rank}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Classes="muted" Margin="20,56" IsVisible="{Binding ShardList.IsEmpty}" Text="Nothing matches. Clear the search or show all." />
+              </Panel>
+              </DockPanel>
+          </controls:GlassPanel>
+        </Grid>
+
+        <controls:GlassPanel IsVisible="{Binding IsTechniquesSection}">
+          <DockPanel>
+              <Border Classes="bar" DockPanel.Dock="Top" BorderThickness="0,0,0,1">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0">
+                    <RadioButton Classes="pane" GroupName="TechniqueList" Content="All" IsChecked="{Binding TechniqueList.ShowAll}" />
+                    <RadioButton Classes="pane" GroupName="TechniqueList" Content="Mastered" IsChecked="{Binding TechniqueList.ShowHeld}" />
+                    <RadioButton Classes="pane" GroupName="TechniqueList" Content="Missing" IsChecked="{Binding TechniqueList.ShowMissing}" />
+                    <Button Classes="pane" Content="Master all shown" Command="{Binding MasterVisibleTechniquesCommand}" />
+                  </StackPanel>
+                  <TextBox Classes="search" PlaceholderText="Search techniques" Text="{Binding TechniqueList.SearchText}" />
+                </DockPanel>
+              </Border>
+            <Panel>
+              <TextBlock Classes="muted" Margin="20" IsVisible="{Binding TechniqueList.IsEmpty}" Text="Nothing matches. Clear the search or show all." />
+              <ScrollViewer>
+                <ItemsControl Margin="8,8,14,8" ItemsSource="{Binding TechniqueList.Visible}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Columns="3" VerticalAlignment="Top" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="models:TechniqueModel">
+                      <Border Margin="6,0" BorderBrush="#14CDB9DC" BorderThickness="0,0,0,1">
+                        <CheckBox Classes="entry" IsChecked="{Binding IsMastered}" IsEnabled="{Binding HasMastery}">
+                          <DockPanel>
+                            <TextBlock Classes="muted small" DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding ArtsIdKey}" />
+                            <TextBlock
+                              Classes.missing="{Binding !IsHeld}"
+                              Classes.gold="{Binding IsModified}"
+                              VerticalAlignment="Center"
+                              FontSize="17"
+                              FontWeight="Medium"
+                              TextTrimming="CharacterEllipsis"
+                              Text="{Binding Name}" />
+                          </DockPanel>
+                        </CheckBox>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Panel>
+          </DockPanel>
+        </controls:GlassPanel>
+
+        <controls:GlassPanel IsVisible="{Binding IsQuestsSection}">
+          <DockPanel>
+              <Border Classes="bar" DockPanel.Dock="Top" BorderThickness="0,0,0,1">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0">
+                    <RadioButton Classes="pane" GroupName="QuestList" Content="All" IsChecked="{Binding QuestList.ShowAll}" />
+                    <RadioButton Classes="pane" GroupName="QuestList" Content="Completed" IsChecked="{Binding QuestList.ShowHeld}" />
+                    <RadioButton Classes="pane" GroupName="QuestList" Content="Missing" IsChecked="{Binding QuestList.ShowMissing}" />
+                    <Button Classes="pane" Content="Complete all shown" Command="{Binding CompleteVisibleQuestsCommand}" />
+                  </StackPanel>
+                  <TextBox Classes="search" PlaceholderText="Search quests" Text="{Binding QuestList.SearchText}" />
+                </DockPanel>
+              </Border>
+            <Panel>
+              <TextBlock Classes="muted" Margin="20" IsVisible="{Binding QuestList.IsEmpty}" Text="Nothing matches. Clear the search or show all." />
+              <ScrollViewer>
+                <ItemsControl Margin="8,8,14,8" ItemsSource="{Binding QuestList.Visible}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Columns="2" VerticalAlignment="Top" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="models:QuestModel">
+                      <Border Margin="6,0" BorderBrush="#14CDB9DC" BorderThickness="0,0,0,1">
+                        <CheckBox Classes="entry" IsChecked="{Binding IsCompleted}">
+                          <DockPanel>
+                            <TextBlock Classes="muted small" DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding Category}" />
+                            <TextBlock
+                              Classes.missing="{Binding !IsHeld}"
+                              Classes.gold="{Binding IsModified}"
+                              VerticalAlignment="Center"
+                              FontSize="17"
+                              FontWeight="Medium"
+                              TextTrimming="CharacterEllipsis"
+                              Text="{Binding Name}" />
+                          </DockPanel>
+                        </CheckBox>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Panel>
+          </DockPanel>
+        </controls:GlassPanel>
+
+        <controls:GlassPanel IsVisible="{Binding IsDemonsSection}">
+          <DockPanel>
+              <Border Classes="bar" DockPanel.Dock="Top" BorderThickness="0,0,0,1">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0">
+                    <RadioButton Classes="pane" GroupName="DemonList" Content="All" IsChecked="{Binding DemonList.ShowAll}" />
+                    <RadioButton Classes="pane" GroupName="DemonList" Content="Discovered" IsChecked="{Binding DemonList.ShowHeld}" />
+                    <RadioButton Classes="pane" GroupName="DemonList" Content="Missing" IsChecked="{Binding DemonList.ShowMissing}" />
+                    <Button Classes="pane" Content="Discover all shown" Command="{Binding DiscoverVisibleDemonsCommand}" />
+                  </StackPanel>
+                  <TextBox Classes="search" PlaceholderText="Search demons" Text="{Binding DemonList.SearchText}" />
+                </DockPanel>
+              </Border>
+            <Panel>
+              <TextBlock Classes="muted" Margin="20" IsVisible="{Binding DemonList.IsEmpty}" Text="Nothing matches. Clear the search or show all." />
+              <ScrollViewer>
+                <ItemsControl Margin="8,8,14,8" ItemsSource="{Binding DemonList.Visible}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Columns="3" VerticalAlignment="Top" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="models:DemonModel">
+                      <Border Margin="6,0" BorderBrush="#14CDB9DC" BorderThickness="0,0,0,1">
+                        <CheckBox Classes="entry" IsChecked="{Binding IsDiscovered}">
+                          <DockPanel>
+                            <TextBlock Classes="muted small" DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding DemonId}" />
+                            <TextBlock
+                              Classes.missing="{Binding !IsHeld}"
+                              Classes.gold="{Binding IsModified}"
+                              VerticalAlignment="Center"
+                              FontSize="17"
+                              FontWeight="Medium"
+                              TextTrimming="CharacterEllipsis"
+                              Text="{Binding Name}" />
+                          </DockPanel>
+                        </CheckBox>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Panel>
+          </DockPanel>
+        </controls:GlassPanel>
+
+        <controls:GlassPanel IsVisible="{Binding IsMapSection}">
+          <DockPanel>
+            <Border Classes="bar" DockPanel.Dock="Top" BorderThickness="0,0,0,1">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+                  <Button Classes="pane" Content="−" Command="{Binding ZoomMapOutCommand}" AutomationProperties.Name="Zoom out" />
+                  <Button Classes="pane" Content="+" Command="{Binding ZoomMapInCommand}" AutomationProperties.Name="Zoom in" />
+                  <Button Classes="pane" Content="Export" Command="{Binding SaveMapAsCommand}" ToolTip.Tip="Save the map as an SVG file" />
+                  <Button Classes="pane" Content="Undo room change" Command="{Binding UndoMapRoomChangeCommand}" />
+                  <Button Classes="pane blood" Content="Discover whole map" Command="{Binding CompleteMapCommand}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                  <Rectangle Width="13" Height="13" Fill="#7DB4FF" />
+                  <TextBlock VerticalAlignment="Center" Text="Discovered" />
+                  <Rectangle Width="13" Height="13" Fill="#7A283A" Margin="6,0,0,0" />
+                  <TextBlock VerticalAlignment="Center" Text="Missing" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
             <TextBlock
-              Grid.Row="1"
-              Margin="5"
-              HorizontalAlignment="Center">
-              <Run
-                Text="Tips:"
-                FontWeight="Bold" />
-              <LineBreak />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Hold CTRL while using the mouse wheel to control zoom level" />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Click and drag to pan the map" />
-              <Run
-                Text="    •"
-                FontWeight="Bold" />
-              <Run
-                Text="Right click to save the map as an SVG file or undiscover the room under the cursor" />
-              <LineBreak />
-            </TextBlock>
+              Classes="muted small"
+              DockPanel.Dock="Bottom"
+              Margin="14,8"
+              Text="Drag to pan. Ctrl+mouse wheel zooms. Right-click a room to hide it." />
             <ScrollViewer
               x:Name="mapScrollViewer"
-              Grid.Row="2"
               HorizontalScrollBarVisibility="Auto"
               VerticalScrollBarVisibility="Auto"
               AllowAutoHide="True">
@@ -953,28 +871,19 @@
                   PointerCaptureLost="MapPointerCaptureLost">
                   <skControls:SKPictureControl.ContextMenu>
                     <ContextMenu>
+                      <MenuItem Header="Undiscover Room Here" Command="{Binding UndiscoverMapRoomCommand}" />
                       <MenuItem
                         Header="Save As"
                         Command="{Binding SaveMapAsCommand}"
                         CommandParameter="{Binding ElementName=mapControl, Path=Picture}" />
-                      <MenuItem Header="Undiscover Room Here" Command="{Binding UndiscoverMapRoomCommand}" />
                     </ContextMenu>
                   </skControls:SKPictureControl.ContextMenu>
                 </skControls:SKPictureControl>
               </LayoutTransformControl>
             </ScrollViewer>
-          </Grid>
-        </TabItem>
-      </TabControl>
-      <SelectableTextBlock
-        Grid.Row="1"
-        Padding="0,0,0,25"
-        HorizontalAlignment="Center"
-        VerticalAlignment="Center"
-        Text="{Binding LoadErrorText}"
-        FontSize="15"
-        TextWrapping="Wrap"
-        IsVisible="{Binding LoadErrorText, Converter={StaticResource StringIsNotNullOrEmptyToBooleanConverter}}" />
+          </DockPanel>
+        </controls:GlassPanel>
+      </Panel>
     </Grid>
-  </DockPanel>
+  </Panel>
 </Window>
