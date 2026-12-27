@@ -104,6 +104,9 @@
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
@@ -152,8 +155,56 @@
               ItemsSource="{Binding EPBGameLevels}"
               SelectedItem="{Binding EPBGameLevel}" />
 
-            <ScrollViewer
+            <Label
               Grid.Row="3"
+              Grid.Column="0"
+              VerticalContentAlignment="Center"
+              Content="Max HP Bonus:" />
+            <NumericUpDown
+              Grid.Row="3"
+              Grid.Column="1"
+              Margin="5"
+              Value="{Binding AdditionalMaxHP}"
+              FormatString="N0"
+              Increment="20"
+              Minimum="0"
+              Maximum="{Binding MaxHPBonusLimit}"
+              HorizontalAlignment="Stretch" />
+
+            <Label
+              Grid.Row="4"
+              Grid.Column="0"
+              VerticalContentAlignment="Center"
+              Content="Max MP Bonus:" />
+            <NumericUpDown
+              Grid.Row="4"
+              Grid.Column="1"
+              Margin="5"
+              Value="{Binding AdditionalMaxMP}"
+              FormatString="N0"
+              Increment="10"
+              Minimum="0"
+              Maximum="{Binding MaxMPBonusLimit}"
+              HorizontalAlignment="Stretch" />
+
+            <Label
+              Grid.Row="5"
+              Grid.Column="0"
+              VerticalContentAlignment="Center"
+              Content="Max Bullet Bonus:" />
+            <NumericUpDown
+              Grid.Row="5"
+              Grid.Column="1"
+              Margin="5"
+              Value="{Binding AdditionalMaxBullet}"
+              FormatString="N0"
+              Increment="5"
+              Minimum="0"
+              Maximum="{Binding MaxBulletBonusLimit}"
+              HorizontalAlignment="Stretch" />
+
+            <ScrollViewer
+              Grid.Row="6"
               Grid.Column="0"
               Grid.ColumnSpan="2"
               Margin="5,15,5,5"
@@ -209,7 +260,7 @@
 
             <DataGrid
               x:Name="FamiliarExperienceGrid"
-              Grid.Row="4"
+              Grid.Row="7"
               Grid.Column="0"
               Grid.ColumnSpan="2"
               Margin="5,15,5,5"

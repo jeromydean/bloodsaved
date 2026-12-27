@@ -8,6 +8,25 @@ namespace BloodSaved.Parsing.Sections
 {
   public class StatusData : ISerializableSection<StatusData>
   {
+    //order the game writes these properties in, taken from real saves
+    private static readonly string[] s_propertyOrder =
+    [
+      "HitPoint",
+      "MagicPoint",
+      "TotalExperience",
+      "FamiliarTotalExperience",
+      "LastExperience",
+      "AdditionalMaxHP",
+      "AdditionalMaxMP",
+      "AdditionalMaxBullet",
+      "InitializedExtraMode",
+      "CurrentSkillShardList",
+      "EquipSpecialAttributeBuff",
+      "EquipSpecialAttributeBuffMaxHP",
+      "EquipSpecialAttributeBuffMaxMP",
+      "m_UseShard"
+    ];
+
     private List<SaveSection> _saveSections;
     //Debug.WriteLine($"StatusData - name='{name}', type='{type}'");
     //StatusData - name='HitPoint', type='IntProperty'
@@ -29,6 +48,13 @@ namespace BloodSaved.Parsing.Sections
       get;
       set;
     }
+
+    //the game leaves these three out of the save while they are 0
+    public float AdditionalMaxHP { get; set; }
+
+    public float AdditionalMaxMP { get; set; }
+
+    public int AdditionalMaxBullet { get; set; }
 
     public Dictionary<ItemId, int> FamiliarTotalExperience { get; set; }
 
@@ -67,6 +93,10 @@ namespace BloodSaved.Parsing.Sections
               {
                 statusData.TotalExperience = intValue;
               }
+              else if (string.Equals(name, "AdditionalMaxBullet", StringComparison.Ordinal))
+              {
+                statusData.AdditionalMaxBullet = intValue;
+              }
               break;
             case "StrProperty":
               saveReader.ReadStrProperty(name);
@@ -75,7 +105,15 @@ namespace BloodSaved.Parsing.Sections
               saveReader.ReadNameProperty(name);
               break;
             case "FloatProperty":
-              saveReader.ReadFloatProperty(name);
+              float floatValue = saveReader.ReadFloatProperty(name);
+              if (string.Equals(name, "AdditionalMaxHP", StringComparison.Ordinal))
+              {
+                statusData.AdditionalMaxHP = floatValue;
+              }
+              else if (string.Equals(name, "AdditionalMaxMP", StringComparison.Ordinal))
+              {
+                statusData.AdditionalMaxMP = floatValue;
+              }
               break;
             case "ByteProperty":
               saveReader.ReadByteProperty(name);
@@ -147,11 +185,27 @@ namespace BloodSaved.Parsing.Sections
           });
         }
 
+        AddMissingSection("AdditionalMaxHP", SaveConstants.FloatProperty, AdditionalMaxHP != 0f);
+        AddMissingSection("AdditionalMaxMP", SaveConstants.FloatProperty, AdditionalMaxMP != 0f);
+        AddMissingSection("AdditionalMaxBullet", SaveConstants.IntProperty, AdditionalMaxBullet != 0);
+
         foreach (SaveSection section in _saveSections)
         {
           if (string.Equals(section.Name, "TotalExperience", StringComparison.OrdinalIgnoreCase))
           {
             saveWriter.WriteIntProperty("TotalExperience", TotalExperience);
+          }
+          else if (string.Equals(section.Name, "AdditionalMaxHP", StringComparison.Ordinal))
+          {
+            saveWriter.WriteFloatProperty("AdditionalMaxHP", AdditionalMaxHP);
+          }
+          else if (string.Equals(section.Name, "AdditionalMaxMP", StringComparison.Ordinal))
+          {
+            saveWriter.WriteFloatProperty("AdditionalMaxMP", AdditionalMaxMP);
+          }
+          else if (string.Equals(section.Name, "AdditionalMaxBullet", StringComparison.Ordinal))
+          {
+            saveWriter.WriteIntProperty("AdditionalMaxBullet", AdditionalMaxBullet);
           }
           else if (string.Equals(section.Name, "FamiliarTotalExperience", StringComparison.OrdinalIgnoreCase))
           {
@@ -187,6 +241,22 @@ namespace BloodSaved.Parsing.Sections
 
         return saveWriter.ToArray();
       }
+    }
+
+    private void AddMissingSection(string name, string type, bool hasValue)
+    {
+      if (!hasValue || _saveSections.Any(s => string.Equals(s.Name, name, StringComparison.Ordinal)))
+      {
+        return;
+      }
+
+      int order = Array.IndexOf(s_propertyOrder, name);
+      int index = _saveSections.FindIndex(s => Array.IndexOf(s_propertyOrder, s.Name) > order);
+      _saveSections.Insert(index < 0 ? _saveSections.Count : index, new SaveSection
+      {
+        Name = name,
+        Type = type
+      });
     }
   }
 }

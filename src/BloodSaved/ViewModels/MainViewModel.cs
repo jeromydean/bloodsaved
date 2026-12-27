@@ -29,6 +29,10 @@ namespace BloodSaved.ViewModels
     private readonly IFilePickerService _filePickerService;
 
     private const double DefaultMapScale = 1d;
+    private const double DefaultMaxHPBonusLimit = 9999d;
+    private const double DefaultMaxMPBonusLimit = 9999d;
+    //the game caps bullet capacity at 999, and the base capacity is 29
+    private const int DefaultMaxBulletBonusLimit = 970;
 
     private string? _loadedSaveSlotPath;
     private SaveSlot? _saveSlot;
@@ -57,6 +61,24 @@ namespace BloodSaved.ViewModels
 
     [ObservableProperty]
     private int _totalExperience;
+
+    [ObservableProperty]
+    private double _additionalMaxHP;
+
+    [ObservableProperty]
+    private double _additionalMaxMP;
+
+    [ObservableProperty]
+    private int _additionalMaxBullet;
+
+    [ObservableProperty]
+    private double _maxHPBonusLimit = DefaultMaxHPBonusLimit;
+
+    [ObservableProperty]
+    private double _maxMPBonusLimit = DefaultMaxMPBonusLimit;
+
+    [ObservableProperty]
+    private int _maxBulletBonusLimit = DefaultMaxBulletBonusLimit;
 
     [ObservableProperty]
     private int _totalCoins;
@@ -301,6 +323,13 @@ namespace BloodSaved.ViewModels
 
         TotalCoins = _saveSlot.Info.TotalCoins;
         TotalExperience = _saveSlot.StatusData.TotalExperience;
+        //raise the limits for saves that are already above them, so the fields don't lower the value
+        MaxHPBonusLimit = Math.Max(DefaultMaxHPBonusLimit, _saveSlot.StatusData.AdditionalMaxHP);
+        MaxMPBonusLimit = Math.Max(DefaultMaxMPBonusLimit, _saveSlot.StatusData.AdditionalMaxMP);
+        MaxBulletBonusLimit = Math.Max(DefaultMaxBulletBonusLimit, _saveSlot.StatusData.AdditionalMaxBullet);
+        AdditionalMaxHP = _saveSlot.StatusData.AdditionalMaxHP;
+        AdditionalMaxMP = _saveSlot.StatusData.AdditionalMaxMP;
+        AdditionalMaxBullet = _saveSlot.StatusData.AdditionalMaxBullet;
         EPBGameLevel = _saveSlot.Info.EPBGameLevel;
 
         InventoryItems.Clear();
@@ -373,6 +402,9 @@ namespace BloodSaved.ViewModels
     {
       _saveSlot.Info.TotalCoins = TotalCoins;
       _saveSlot.StatusData.TotalExperience = TotalExperience;
+      _saveSlot.StatusData.AdditionalMaxHP = (float)AdditionalMaxHP;
+      _saveSlot.StatusData.AdditionalMaxMP = (float)AdditionalMaxMP;
+      _saveSlot.StatusData.AdditionalMaxBullet = AdditionalMaxBullet;
       _saveSlot.Info.EPBGameLevel = EPBGameLevel;
 
       _saveSlot.AddOrUpdateInventory(InventoryItems.Where(i => i.IsDirty).Select(im => new InventoryItem
