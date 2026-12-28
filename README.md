@@ -1,5 +1,7 @@
 BloodSaved (Bloodstained Save Editor) — a save game editor for [Bloodstained: Ritual of the Night](https://store.steampowered.com/app/692850/Bloodstained_Ritual_of_the_Night/).
 
+> Unofficial fan-made tool. Not affiliated with or endorsed by the makers of Bloodstained. Bloodstained: Ritual of the Night and related trademarks belong to their respective owners.
+
 ## 📖 About
 
 BloodSaved edits story-save data for Bloodstained: Ritual of the Night. Supported pages:

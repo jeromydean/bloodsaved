@@ -53,7 +53,12 @@
       HorizontalAlignment="Left"
       VerticalAlignment="Bottom">
       <StackPanel Spacing="16">
-        <TextBlock Classes="title" FontSize="76" Margin="0,-14,0,-18" Text="BloodSaved" />
+        <Image
+          Margin="-5,0"
+          AutomationProperties.Name="BloodSaved"
+          Effect="drop-shadow(0 2 8 #000000)"
+          RenderOptions.BitmapInterpolationMode="HighQuality"
+          Source="avares://BloodSaved/Assets/logo.png" />
         <TextBlock
           Classes="muted"
           FontSize="18"
@@ -80,6 +85,10 @@
           <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding AppVersion}" />
           <HyperlinkButton Classes="release" Content="Releases on GitHub" NavigateUri="https://github.com/jeromydean/bloodsaved/releases" />
         </StackPanel>
+        <TextBlock
+          Classes="muted small"
+          TextWrapping="Wrap"
+          Text="Unofficial fan-made tool. Not affiliated with or endorsed by the makers of Bloodstained." />
       </StackPanel>
     </controls:GlassPanel>
 
@@ -92,15 +101,12 @@
       <controls:GlassPanel Grid.RowSpan="2">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" Margin="17,16,17,14" Spacing="4">
-            <StackPanel Orientation="Horizontal">
-              <Viewbox Width="20" Height="28" Margin="0,0,9,0">
-                <Canvas Width="20" Height="28">
-                  <Path Fill="#D3222F" Data="F0 M10,0 C11.5,7 19,11.5 19,19 A9,9 0 0 1 1,19 C1,11.5 8.5,7 10,0 Z" />
-                  <Ellipse Canvas.Left="7.8" Canvas.Top="13.3" Width="12.4" Height="12.4" Fill="#120D19" />
-                </Canvas>
-              </Viewbox>
-              <TextBlock Classes="title" FontSize="27" VerticalAlignment="Center" Text="BloodSaved" />
-            </StackPanel>
+            <Image
+              Margin="-2,0"
+              AutomationProperties.Name="BloodSaved"
+              Effect="drop-shadow(0 2 8 #000000)"
+              RenderOptions.BitmapInterpolationMode="HighQuality"
+              Source="avares://BloodSaved/Assets/logo-small.png" />
             <StackPanel Orientation="Horizontal" Spacing="10">
               <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding AppVersion}" />
               <HyperlinkButton Classes="release" Content="Releases" NavigateUri="https://github.com/jeromydean/bloodsaved/releases" />
