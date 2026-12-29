@@ -937,9 +937,8 @@ namespace BloodSaved.ViewModels
 
       MapTraversedRoomCount = _saveSlot.GetTraversedRoomCount();
 
-      SKPicture? previousMap = Map;
+      //don't dispose the previous picture: the render thread may still be drawing it, so leave it to the garbage collector
       Map = DrawMap(_saveSlot.GetMapRooms());
-      previousMap?.Dispose();
       QueueSummaryRefresh();
     }
 
@@ -990,7 +989,7 @@ namespace BloodSaved.ViewModels
       FamiliarExperience.Clear();
       DemonsDiscoveredCount = 0;
       HasGameRecord = false;
-      Map?.Dispose();
+      //not disposed, for the same reason as in RefreshMapView
       Map = null;
       MapScale = DefaultMapScale;
       _loadedSaveSlotPath = null;
