@@ -47,15 +47,10 @@ namespace BloodSaved.Parsing.Sections
       long structEnd = saveReader.CurrentPosition + structLength;
       while (saveReader.CurrentPosition < structEnd)
       {
-        saveReader.SetCheckpoint();
-        string name = saveReader.ReadLengthPrefixedString();
-        if (string.Equals(name, SaveConstants.None))
+        if (!saveReader.TryPeekProperty(out string name, out string type))
         {
           break;
         }
-
-        string type = saveReader.ReadLengthPrefixedString();
-        saveReader.Reset();
 
         switch (type)
         {
@@ -92,29 +87,19 @@ namespace BloodSaved.Parsing.Sections
             saveReader.ReadNameProperty(name);
             break;
           case SaveConstants.ArrayProperty:
-            saveReader.ReadArrayProperty(name, out _, out int arrayPropertyLength, out _);
-            saveReader.Skip(arrayPropertyLength - 4);
+            saveReader.SkipArrayProperty(name);
             break;
           case SaveConstants.MapProperty:
-            saveReader.ReadMapProperty(name, out _, out _, out int mapPropertyLength, out _);
-            saveReader.Skip(mapPropertyLength - 8);
+            saveReader.SkipMapProperty(name);
             break;
           case SaveConstants.StructProperty:
-            saveReader.ReadStructProperty(name, out _, out int innerStructLength, out _);
-            saveReader.Skip(innerStructLength);
+            saveReader.SkipStructProperty(name);
             break;
           default:
             throw new NotImplementedException($"Unhandled PCInfo property '{name}' ({type}).");
         }
 
-        pcInfo._saveSections.Add(new SaveSection
-        {
-          Name = name,
-          Type = type,
-          StartOffset = saveReader.Checkpoint,
-          EndOffset = saveReader.CurrentPosition,
-          Data = saveReader.CloneFromCheckpoint()
-        });
+        pcInfo._saveSections.Add(saveReader.CloneSectionFromCheckpoint(name, type));
       }
 
       return pcInfo;
@@ -124,82 +109,21 @@ namespace BloodSaved.Parsing.Sections
     {
       using SaveWriter saveWriter = new SaveWriter();
       saveWriter.WriteStructProperty(SaveConstants.PCInfo, SaveConstants.PBPCRecord, StructId, out long structLengthOffset);
-      saveWriter.SetCheckpoint();
+      long contentOffset = saveWriter.CurrentPosition;
 
-      HashSet<string> presentInSave = _saveSections
-        .Select(section => section.Name)
-        .ToHashSet(StringComparer.Ordinal);
-      HashSet<string> synthesizedWritten = new(StringComparer.Ordinal);
-
-      foreach (SaveSection section in _saveSections)
-      {
-        WriteSynthesizedPropertiesBefore(saveWriter, section.Name, presentInSave, synthesizedWritten);
-
-        if (TryWriteKnownProperty(saveWriter, section))
-        {
-          continue;
-        }
-
-        saveWriter.Write(section.Data);
-      }
-
-      WriteSynthesizedPropertiesBefore(saveWriter, nextSectionName: null, presentInSave, synthesizedWritten);
+      OrderedPropertyWriter.Write(
+        saveWriter,
+        _saveSections,
+        CanonicalPropertyOrder,
+        ShouldSynthesizeProperty,
+        IsKnownProperty,
+        propertyName => WriteKnownProperty(saveWriter, propertyName));
 
       saveWriter.WriteLengthPrefixedString(SaveConstants.None);
 
-      int structDataLength = (int)(saveWriter.CurrentPosition - saveWriter.Checkpoint);
-      saveWriter.SetPosition(structLengthOffset);
-      saveWriter.Write(structDataLength);
+      saveWriter.PatchStructLength(structLengthOffset, contentOffset);
 
       return saveWriter.ToArray();
-    }
-
-    private void WriteSynthesizedPropertiesBefore(
-      SaveWriter saveWriter,
-      string? nextSectionName,
-      HashSet<string> presentInSave,
-      HashSet<string> synthesizedWritten)
-    {
-      int nextOrder = GetCanonicalOrder(nextSectionName);
-
-      foreach (string propertyName in CanonicalPropertyOrder)
-      {
-        if (GetCanonicalOrder(propertyName) >= nextOrder)
-        {
-          continue;
-        }
-
-        if (presentInSave.Contains(propertyName) || !synthesizedWritten.Add(propertyName))
-        {
-          continue;
-        }
-
-        if (!ShouldSynthesizeProperty(propertyName))
-        {
-          synthesizedWritten.Remove(propertyName);
-          continue;
-        }
-
-        WriteKnownProperty(saveWriter, propertyName);
-      }
-    }
-
-    private static int GetCanonicalOrder(string? propertyName)
-    {
-      if (propertyName == null)
-      {
-        return int.MaxValue;
-      }
-
-      for (int i = 0; i < CanonicalPropertyOrder.Length; i++)
-      {
-        if (string.Equals(CanonicalPropertyOrder[i], propertyName, StringComparison.Ordinal))
-        {
-          return i;
-        }
-      }
-
-      return int.MaxValue;
     }
 
     private bool ShouldSynthesizeArtsArrays()
@@ -221,25 +145,9 @@ namespace BloodSaved.Parsing.Sections
       };
     }
 
-    private bool TryWriteKnownProperty(SaveWriter saveWriter, SaveSection section)
-    {
-      if (!IsKnownProperty(section.Name))
-      {
-        return false;
-      }
-
-      WriteKnownProperty(saveWriter, section.Name);
-      return true;
-    }
-
     private static bool IsKnownProperty(string propertyName)
     {
-      return string.Equals(propertyName, SaveConstants.m_ContinuousJumpKickCount, StringComparison.Ordinal)
-        || string.Equals(propertyName, SaveConstants.m_TotalMoveDistance, StringComparison.Ordinal)
-        || string.Equals(propertyName, SaveConstants.m_TotalBackStepMoveDistance, StringComparison.Ordinal)
-        || string.Equals(propertyName, SaveConstants.m_ArtsUseNum, StringComparison.Ordinal)
-        || string.Equals(propertyName, SaveConstants.m_ArtsExperience, StringComparison.Ordinal)
-        || string.Equals(propertyName, SaveConstants.m_BloodSteeleAmount, StringComparison.Ordinal);
+      return CanonicalPropertyOrder.Contains(propertyName, StringComparer.Ordinal);
     }
 
     private void WriteKnownProperty(SaveWriter saveWriter, string propertyName)
@@ -256,10 +164,10 @@ namespace BloodSaved.Parsing.Sections
           saveWriter.WriteFloatProperty(SaveConstants.m_TotalBackStepMoveDistance, TotalBackStepMoveDistance);
           break;
         case SaveConstants.m_ArtsUseNum:
-          WriteInt32ArrayProperty(saveWriter, SaveConstants.m_ArtsUseNum, ArtsUseNum);
+          saveWriter.WriteIntArrayProperty(SaveConstants.m_ArtsUseNum, ArtsUseNum);
           break;
         case SaveConstants.m_ArtsExperience:
-          WriteInt32ArrayProperty(saveWriter, SaveConstants.m_ArtsExperience, ArtsExperience);
+          saveWriter.WriteIntArrayProperty(SaveConstants.m_ArtsExperience, ArtsExperience);
           break;
         case SaveConstants.m_BloodSteeleAmount:
           saveWriter.WriteFloatProperty(SaveConstants.m_BloodSteeleAmount, BloodSteeleAmount);
@@ -274,30 +182,7 @@ namespace BloodSaved.Parsing.Sections
         throw new InvalidDataException($"Expected {expectedCount} array entries but read {count}.");
       }
 
-      int[] values = new int[count];
-      for (int i = 0; i < count; i++)
-      {
-        values[i] = saveReader.ReadInt32();
-      }
-
-      return values;
-    }
-
-    private static void WriteInt32ArrayProperty(SaveWriter saveWriter, string propertyName, int[] values)
-    {
-      saveWriter.WriteArrayProperty(propertyName, SaveConstants.IntProperty, out long lengthOffset, out _, count: values.Length);
-      long payloadStart = saveWriter.CurrentPosition - 4;
-
-      foreach (int value in values)
-      {
-        saveWriter.Write(value);
-      }
-
-      int payloadLength = (int)(saveWriter.CurrentPosition - payloadStart);
-      long resumePosition = saveWriter.CurrentPosition;
-      saveWriter.SetPosition(lengthOffset);
-      saveWriter.Write(payloadLength);
-      saveWriter.SetPosition(resumePosition);
+      return saveReader.ReadInt32Values(count);
     }
   }
 }

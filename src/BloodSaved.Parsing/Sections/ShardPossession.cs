@@ -6,6 +6,15 @@ namespace BloodSaved.Parsing.Sections
 {
   public class ShardPossession : ISerializableSection<ShardPossession>
   {
+    //the save stores passive shards separately, after m_UpStatus
+    private static readonly ItemCategory[] s_possessionCategories =
+    [
+      ItemCategory.ConjureShards,
+      ItemCategory.DirectionalShards,
+      ItemCategory.FamiliarShards,
+      ItemCategory.ManipulativeShards
+    ];
+
     private bool _shardIsUpperCase;
 
     public List<Shard> Shards { get; set; }
@@ -26,67 +35,15 @@ namespace BloodSaved.Parsing.Sections
       ShardPossession shardPossession = new ShardPossession();
       using (SaveReader saveReader = new SaveReader(saveSection.Data))
       {
-        saveReader.ReadArrayProperty(SaveConstants.ShardPossession, out string shardPossessionArrayType, out int shardPossessionLength, out int shardPossessionCount);
+        saveReader.ReadTypedArrayProperty(SaveConstants.ShardPossession, SaveConstants.ByteProperty, out int shardPossessionLength, out int shardPossessionCount);
         long shardPossessionCountOffset = saveReader.CurrentPosition - 4;
-
-        if (!string.Equals(shardPossessionArrayType, SaveConstants.ByteProperty))
-        {
-          throw new InvalidDataException($"ShardPossession array type of '{shardPossessionArrayType}' is not correct, expected ByteProperty.");
-        }
 
         saveReader.VerifyAndReadLengthPrefixedString(SaveConstants.None);
         saveReader.VerifyNullPadBytes(4);
 
-        for (int x = 0; x < 4; x++)
+        foreach (ItemCategory category in s_possessionCategories)
         {
-          if (string.Equals(saveReader.PeekLengthPrefixedString(), SaveConstants.m_Possession))
-          {
-            saveReader.ReadMapProperty(SaveConstants.m_Possession, out _, out _, out _, out int m_PossessionCount);
-            for (int s = 0; s < m_PossessionCount; s++)
-            {
-              ItemId itemId = saveReader.ReadLengthPrefixedString().ToItemId();
-              ItemCategory itemIdCategory = itemId.GetCategory();
-
-              //verify the shard is in the proper category
-              ItemCategory expectedCategory = default(ItemCategory);
-              switch (x)
-              {
-                case 0:
-                  expectedCategory = ItemCategory.ConjureShards;
-                  break;
-                case 1:
-                  expectedCategory = ItemCategory.DirectionalShards;
-                  break;
-                case 2:
-                  expectedCategory = ItemCategory.FamiliarShards;
-                  break;
-                case 3:
-                  expectedCategory = ItemCategory.ManipulativeShards;
-                  break;
-              }
-
-              if (itemIdCategory != expectedCategory)
-              {
-                throw new InvalidDataException($"Item category ('{itemIdCategory}') does not match the inventory set category ('{expectedCategory}').");
-              }
-
-              shardPossession.Shards.Add(new Shard
-              {
-                Index = s,
-                ItemId = itemId,
-                Rank = saveReader.ReadIntProperty(SaveConstants.Rank),
-                Quantity = saveReader.ReadIntProperty(SaveConstants.Grade),
-                Equipped = saveReader.ReadBoolProperty(SaveConstants.Equipped),
-                GradeValue = saveReader.ReadFloatProperty(SaveConstants.GradeValue),
-                RankValue = saveReader.ReadFloatProperty(SaveConstants.RankValue)
-              });
-
-              saveReader.VerifyAndReadLengthPrefixedString(SaveConstants.None);
-            }
-          }
-
-          saveReader.VerifyAndReadLengthPrefixedString(SaveConstants.None);
-          saveReader.VerifyNullPadBytes(4);
+          shardPossession.ReadPossession(saveReader, category);
         }
 
         //skill shards
@@ -96,13 +53,7 @@ namespace BloodSaved.Parsing.Sections
             saveReader.ReadMapProperty(SaveConstants.m_Skill, out _, out _, out _, out int m_SkillCount);
             for (int i = 0; i < m_SkillCount; i++)
             {
-              ItemId itemId = saveReader.ReadLengthPrefixedString().ToItemId();
-              ItemCategory itemIdCategory = itemId.GetCategory();
-              if (itemIdCategory != ItemCategory.SkillShards)
-              {
-                throw new InvalidDataException($"Item category ('{itemIdCategory}') does not match the inventory set category ('{ItemCategory.SkillShards}').");
-              }
-
+              ItemId itemId = saveReader.ReadItemId(ItemCategory.SkillShards);
               bool isOn = saveReader.ReadBoolProperty(SaveConstants.IsOn);
 
               //can be lowercase "shard" or "Shard"
@@ -119,19 +70,10 @@ namespace BloodSaved.Parsing.Sections
 
               saveReader.ReadStructProperty(SaveConstants.PossessionData, out _, out _, out _);
 
-              shardPossession.Skills.Add(new SkillShard
-              {
-                Index = i,
-                ItemId = itemId,
-                IsOn = isOn,
-                Rank = saveReader.ReadIntProperty(SaveConstants.Rank),
-                Quantity = saveReader.ReadIntProperty(SaveConstants.Grade),
-                Equipped = saveReader.ReadBoolProperty(SaveConstants.Equipped),
-                GradeValue = saveReader.ReadFloatProperty(SaveConstants.GradeValue),
-                RankValue = saveReader.ReadFloatProperty(SaveConstants.RankValue)
-              });
+              SkillShard skillShard = new SkillShard { Index = i, ItemId = itemId, IsOn = isOn };
+              ReadPossessionData(saveReader, skillShard);
+              shardPossession.Skills.Add(skillShard);
 
-              saveReader.VerifyAndReadLengthPrefixedString(SaveConstants.None);
               saveReader.VerifyAndReadLengthPrefixedString(SaveConstants.None);
             }
           }
@@ -147,51 +89,10 @@ namespace BloodSaved.Parsing.Sections
           });
         }
 
-        if (string.Equals(saveReader.PeekLengthPrefixedString(), SaveConstants.m_Possession))
-        {
-          saveReader.ReadMapProperty(SaveConstants.m_Possession, out _, out _, out _, out int m_PossessionCount);
-          for (int i = 0; i < m_PossessionCount; i++)
-          {
-            ItemId itemId = saveReader.ReadLengthPrefixedString().ToItemId();
-            ItemCategory itemIdCategory = itemId.GetCategory();
-            if (itemIdCategory != ItemCategory.PassiveShards)
-            {
-              throw new InvalidDataException($"Item category ('{itemIdCategory}') does not match the inventory set category ('{ItemCategory.PassiveShards}').");
-            }
+        shardPossession.ReadPossession(saveReader, ItemCategory.PassiveShards);
 
-            shardPossession.Shards.Add(new Shard
-            {
-              Index = i,
-              ItemId = itemId,
-              Rank = saveReader.ReadIntProperty(SaveConstants.Rank),
-              Quantity = saveReader.ReadIntProperty(SaveConstants.Grade),
-              Equipped = saveReader.ReadBoolProperty(SaveConstants.Equipped),
-              GradeValue = saveReader.ReadFloatProperty(SaveConstants.GradeValue),
-              RankValue = saveReader.ReadFloatProperty(SaveConstants.RankValue)
-            });
-
-            saveReader.VerifyAndReadLengthPrefixedString(SaveConstants.None);
-          }
-        }
-
-        saveReader.VerifyAndReadLengthPrefixedString(SaveConstants.None);
-        saveReader.VerifyNullPadBytes(4);
-
-        if (!saveReader.EndOfStream)
-        {
-          throw new InvalidDataException($"Expected end of 'ShardPossession' element.");
-        }
-
-        int shardPossessionActualLength = (int)(saveReader.CurrentPosition - shardPossessionCountOffset);
-        if (shardPossessionActualLength != shardPossessionLength)
-        {
-          throw new InvalidDataException($"ShardPossession section has invalid length specified, specifed={shardPossessionLength}, actual={shardPossessionActualLength}.");
-        }
-
-        if (shardPossessionActualLength - 4 != shardPossessionCount)
-        {
-          throw new InvalidDataException($"ShardPossession section has invalid count specified, specifed={shardPossessionCount}, actual={(shardPossessionActualLength - 4)}.");
-        }
+        saveReader.VerifyEndOfElement(SaveConstants.ShardPossession);
+        saveReader.VerifyByteArrayLength(SaveConstants.ShardPossession, shardPossessionCountOffset, shardPossessionLength, shardPossessionCount);
       }
       return shardPossession;
     }
@@ -205,112 +106,38 @@ namespace BloodSaved.Parsing.Sections
         saveWriter.WriteLengthPrefixedString(SaveConstants.None);
         saveWriter.Write(0);
 
-        //ConjureShards/DirectionalShards/FamiliarShards/ManipulativeShards
+        foreach (ItemCategory category in s_possessionCategories)
         {
-          for (int x = 0; x < 4; x++)
-          {
-            ItemCategory currentCategory = default;
-            switch (x)
-            {
-              case 0:
-                currentCategory = ItemCategory.ConjureShards;
-                break;
-              case 1:
-                currentCategory = ItemCategory.DirectionalShards;
-                break;
-              case 2:
-                currentCategory = ItemCategory.FamiliarShards;
-                break;
-              case 3:
-                currentCategory = ItemCategory.ManipulativeShards;
-                break;
-            }
-
-            List<Shard> categoryShards = Shards.Where(s => s.ItemId.GetCategory() == currentCategory)
-              .OrderBy(s => s.Index).ThenBy(s => s.ItemId.ToString()).ToList();
-
-            if (categoryShards.Any())
-            {
-              saveWriter.WriteMapProperty(SaveConstants.m_Possession, SaveConstants.NameProperty,
-                SaveConstants.StructProperty, out long m_PossessionLengthOffset, out long m_PossessionCountOffset, count: categoryShards.Count);
-
-              for (int s = 0; s < categoryShards.Count; s++)
-              {
-                Shard currentShard = categoryShards[s];
-                saveWriter.WriteItemId(currentShard.ItemId);
-                saveWriter.WriteIntProperty(SaveConstants.Rank, currentShard.Rank);
-                saveWriter.WriteIntProperty(SaveConstants.Grade, currentShard.Quantity);
-                saveWriter.WriteBoolProperty(SaveConstants.Equipped, currentShard.Equipped);
-                saveWriter.WriteFloatProperty(SaveConstants.GradeValue, currentShard.GradeValue);
-                saveWriter.WriteFloatProperty(SaveConstants.RankValue, currentShard.RankValue);
-                saveWriter.WriteLengthPrefixedString(SaveConstants.None);
-              }
-
-              int m_PossessionLength = (int)(saveWriter.CurrentPosition - (m_PossessionCountOffset - 4));
-              saveWriter.SetCheckpoint();
-              saveWriter.SetPosition(m_PossessionLengthOffset);
-              saveWriter.Write(m_PossessionLength);
-              saveWriter.Reset();
-            }
-
-            saveWriter.WriteLengthPrefixedString(SaveConstants.None);
-            saveWriter.Write(0);
-          }
+          WritePossession(saveWriter, category);
         }
 
         //skill shards
         {
-          List<SkillShard> skillShards = Skills.Where(s => s.ItemId.GetCategory() == ItemCategory.SkillShards)
-            .OrderBy(s => s.Index).ThenBy(s => s.ItemId.ToString()).ToList();
+          List<SkillShard> skillShards = Skills.Where(s => s.ItemId.GetCategory() == ItemCategory.SkillShards).ToSaveOrder();
 
           if (skillShards.Any())
           {
             saveWriter.WriteMapProperty(SaveConstants.m_Skill, SaveConstants.NameProperty,
               SaveConstants.StructProperty, out long m_SkillLengthOffset, out long m_SkillCountOffset, count: skillShards.Count);
 
-            for (int s = 0; s < skillShards.Count; s++)
+            foreach (SkillShard skillShard in skillShards)
             {
-              SkillShard skillShard = skillShards[s];
 
               saveWriter.WriteItemId(skillShard.ItemId);
               saveWriter.WriteBoolProperty(SaveConstants.IsOn, skillShard.IsOn);
 
-              if (!_shardIsUpperCase)
-              {
-                saveWriter.WriteNameProperty(SaveConstants.shard, skillShard.ItemId);
-              }
-              else
-              {
-                saveWriter.WriteNameProperty("Shard", skillShard.ItemId);
-              }
-
+              saveWriter.WriteNameProperty(_shardIsUpperCase ? "Shard" : SaveConstants.shard, skillShard.ItemId);
               saveWriter.WriteStructProperty(SaveConstants.PossessionData, SaveConstants.PBShardPossessionData,
                 Guid.Empty, out long possessionRawOffset);
 
-              //checkpoint so we can fix the length
-              saveWriter.SetCheckpoint();
-
-              saveWriter.WriteIntProperty(SaveConstants.Rank, skillShard.Rank);
-              saveWriter.WriteIntProperty(SaveConstants.Grade, skillShard.Quantity);
-              saveWriter.WriteBoolProperty(SaveConstants.Equipped, skillShard.Equipped);
-              saveWriter.WriteFloatProperty(SaveConstants.GradeValue, skillShard.GradeValue);
-              saveWriter.WriteFloatProperty(SaveConstants.RankValue, skillShard.RankValue);
-              saveWriter.WriteLengthPrefixedString(SaveConstants.None);
-
-              int possessionDataLength = (int)(saveWriter.CurrentPosition - saveWriter.Checkpoint);
-              saveWriter.SetCheckpoint();
-              saveWriter.SetPosition(possessionRawOffset);
-              saveWriter.Write(possessionDataLength);
-              saveWriter.Reset();
+              long possessionDataOffset = saveWriter.CurrentPosition;
+              WritePossessionData(saveWriter, skillShard);
+              saveWriter.PatchStructLength(possessionRawOffset, possessionDataOffset);
 
               saveWriter.WriteLengthPrefixedString(SaveConstants.None);
             }
 
-            int m_SkillLength = (int)(saveWriter.CurrentPosition - (m_SkillCountOffset - 4));
-            saveWriter.SetCheckpoint();
-            saveWriter.SetPosition(m_SkillLengthOffset);
-            saveWriter.Write(m_SkillLength);
-            saveWriter.Reset();
+            saveWriter.PatchMapLength(m_SkillLengthOffset, m_SkillCountOffset);
           }
         }
 
@@ -325,56 +152,74 @@ namespace BloodSaved.Parsing.Sections
             saveWriter.Write(shardAttribute.Value);
           }
 
-          int m_UpStatusLength = (int)(saveWriter.CurrentPosition - (m_UpStatusCountOffset - 4));
-          saveWriter.SetCheckpoint();
-          saveWriter.SetPosition(m_UpStatusLengthOffset);
-          saveWriter.Write(m_UpStatusLength);
-          saveWriter.Reset();
+          saveWriter.PatchMapLength(m_UpStatusLengthOffset, m_UpStatusCountOffset);
         }
 
-        //passive shards
-        {
-          List<Shard> passiveShards = Shards.Where(s => s.ItemId.GetCategory() == ItemCategory.PassiveShards)
-            .OrderBy(s => s.Index).ThenBy(s => s.ItemId.ToString()).ToList();
+        WritePossession(saveWriter, ItemCategory.PassiveShards);
 
-          if (passiveShards.Any())
-          {
-            saveWriter.WriteMapProperty(SaveConstants.m_Possession, SaveConstants.NameProperty,
-              SaveConstants.StructProperty, out long m_PossessionLengthOffset, out long m_PossessionCountOffset, count: passiveShards.Count);
-
-            for (int s = 0; s < passiveShards.Count; s++)
-            {
-              Shard currentShard = passiveShards[s];
-              saveWriter.WriteItemId(currentShard.ItemId);
-              saveWriter.WriteIntProperty(SaveConstants.Rank, currentShard.Rank);
-              saveWriter.WriteIntProperty(SaveConstants.Grade, currentShard.Quantity);
-              saveWriter.WriteBoolProperty(SaveConstants.Equipped, currentShard.Equipped);
-              saveWriter.WriteFloatProperty(SaveConstants.GradeValue, currentShard.GradeValue);
-              saveWriter.WriteFloatProperty(SaveConstants.RankValue, currentShard.RankValue);
-              saveWriter.WriteLengthPrefixedString(SaveConstants.None);
-            }
-
-            //back off the count bytes and the 4 null pad bytes
-            int m_PossessionLength = (int)(saveWriter.CurrentPosition - (m_PossessionCountOffset - 4));
-            saveWriter.SetCheckpoint();
-            saveWriter.SetPosition(m_PossessionLengthOffset);
-            saveWriter.Write(m_PossessionLength);
-            saveWriter.Reset();
-          }
-        }
-
-        saveWriter.WriteLengthPrefixedString(SaveConstants.None);
-        saveWriter.Write(0);
-
-        //set length
-        int shardPossessionLength = (int)(saveWriter.CurrentPosition - shardPossessionCountOffset);
-        saveWriter.SetPosition(shardPossessionLengthOffset);
-        saveWriter.Write(shardPossessionLength);
-        saveWriter.SetPosition(shardPossessionCountOffset);
-        saveWriter.Write(shardPossessionLength - 4);
+        saveWriter.PatchByteArrayLength(shardPossessionLengthOffset, shardPossessionCountOffset);
 
         return saveWriter.ToArray();
       }
+    }
+
+    /// <summary>Reads the shards of one category. The save has no m_Possession for a category without shards.</summary>
+    private void ReadPossession(SaveReader saveReader, ItemCategory category)
+    {
+      if (string.Equals(saveReader.PeekLengthPrefixedString(), SaveConstants.m_Possession))
+      {
+        saveReader.ReadMapProperty(SaveConstants.m_Possession, out _, out _, out _, out int count);
+        for (int i = 0; i < count; i++)
+        {
+          Shard shard = new Shard { Index = i, ItemId = saveReader.ReadItemId(category) };
+          ReadPossessionData(saveReader, shard);
+          Shards.Add(shard);
+        }
+      }
+
+      saveReader.VerifyAndReadLengthPrefixedString(SaveConstants.None);
+      saveReader.VerifyNullPadBytes(4);
+    }
+
+    private void WritePossession(SaveWriter saveWriter, ItemCategory category)
+    {
+      List<Shard> shards = Shards.Where(s => s.ItemId.GetCategory() == category).ToSaveOrder();
+      if (shards.Any())
+      {
+        saveWriter.WriteMapProperty(SaveConstants.m_Possession, SaveConstants.NameProperty,
+          SaveConstants.StructProperty, out long lengthOffset, out long countOffset, count: shards.Count);
+
+        foreach (Shard shard in shards)
+        {
+          saveWriter.WriteItemId(shard.ItemId);
+          WritePossessionData(saveWriter, shard);
+        }
+
+        saveWriter.PatchMapLength(lengthOffset, countOffset);
+      }
+
+      saveWriter.WriteLengthPrefixedString(SaveConstants.None);
+      saveWriter.Write(0);
+    }
+
+    private static void ReadPossessionData(SaveReader saveReader, Shard shard)
+    {
+      shard.Rank = saveReader.ReadIntProperty(SaveConstants.Rank);
+      shard.Quantity = saveReader.ReadIntProperty(SaveConstants.Grade);
+      shard.Equipped = saveReader.ReadBoolProperty(SaveConstants.Equipped);
+      shard.GradeValue = saveReader.ReadFloatProperty(SaveConstants.GradeValue);
+      shard.RankValue = saveReader.ReadFloatProperty(SaveConstants.RankValue);
+      saveReader.VerifyAndReadLengthPrefixedString(SaveConstants.None);
+    }
+
+    private static void WritePossessionData(SaveWriter saveWriter, Shard shard)
+    {
+      saveWriter.WriteIntProperty(SaveConstants.Rank, shard.Rank);
+      saveWriter.WriteIntProperty(SaveConstants.Grade, shard.Quantity);
+      saveWriter.WriteBoolProperty(SaveConstants.Equipped, shard.Equipped);
+      saveWriter.WriteFloatProperty(SaveConstants.GradeValue, shard.GradeValue);
+      saveWriter.WriteFloatProperty(SaveConstants.RankValue, shard.RankValue);
+      saveWriter.WriteLengthPrefixedString(SaveConstants.None);
     }
   }
 }

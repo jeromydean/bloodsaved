@@ -9,12 +9,6 @@ namespace BloodSaved.Parsing
     private static readonly IReadOnlyList<byte> s_intPropertyBytes = [0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
     private static readonly IReadOnlyList<byte> s_floatPropertyBytes = [0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
 
-    public long Checkpoint
-    {
-      get;
-      private set;
-    }
-
     public long CurrentPosition
     {
       get
@@ -30,19 +24,48 @@ namespace BloodSaved.Parsing
       return ((MemoryStream)BaseStream).ToArray();
     }
 
-    public void SetCheckpoint()
-    {
-      Checkpoint = BaseStream.Position;
-    }
-
-    public void Reset()
-    {
-      BaseStream.Position = Checkpoint;
-    }
-
     public void SetPosition(long offset)
     {
       BaseStream.Position = offset;
+    }
+
+    /// <summary>Sets the length of an array that ends at the current position. The length includes the count.</summary>
+    public void PatchArrayLength(long lengthOffset, long countOffset)
+    {
+      PatchInt32(lengthOffset, (int)(CurrentPosition - countOffset));
+    }
+
+    /// <summary>
+    /// Sets the length and count of a byte array that ends at the current position. The count is the number
+    /// of bytes, without its own 4.
+    /// </summary>
+    public void PatchByteArrayLength(long lengthOffset, long countOffset)
+    {
+      PatchArrayLength(lengthOffset, countOffset);
+      PatchInt32(countOffset, (int)(CurrentPosition - countOffset - 4));
+    }
+
+    /// <summary>
+    /// Sets the length of a map that ends at the current position. The length includes the count and the
+    /// 4 null pad bytes before it.
+    /// </summary>
+    public void PatchMapLength(long lengthOffset, long countOffset)
+    {
+      PatchInt32(lengthOffset, (int)(CurrentPosition - (countOffset - 4)));
+    }
+
+    /// <summary>Sets the length of a struct that ends at the current position. The length covers only its content.</summary>
+    public void PatchStructLength(long lengthOffset, long contentOffset)
+    {
+      PatchInt32(lengthOffset, (int)(CurrentPosition - contentOffset));
+    }
+
+    private void PatchInt32(long offset, int value)
+    {
+      long resumePosition = CurrentPosition;
+      SetPosition(offset);
+      Write(value);
+      SetPosition(resumePosition);
     }
 
     public void WriteItemId(ItemId itemId)
@@ -80,6 +103,39 @@ namespace BloodSaved.Parsing
       Write((byte)0x00);
       countOffset = BaseStream.Position;
       Write(count);
+    }
+
+    public void WriteNameArrayProperty(string propertyName, IReadOnlyCollection<string> values)
+    {
+      WriteArrayProperty(propertyName, SaveConstants.NameProperty, out long lengthOffset, out long countOffset, count: values.Count);
+      foreach (string value in values)
+      {
+        WriteLengthPrefixedString(value);
+      }
+
+      PatchArrayLength(lengthOffset, countOffset);
+    }
+
+    public void WriteBoolArrayProperty(string propertyName, bool[] values)
+    {
+      WriteArrayProperty(propertyName, SaveConstants.BoolProperty, out long lengthOffset, out long countOffset, count: values.Length);
+      foreach (bool value in values)
+      {
+        Write(value ? (byte)1 : (byte)0);
+      }
+
+      PatchArrayLength(lengthOffset, countOffset);
+    }
+
+    public void WriteIntArrayProperty(string propertyName, int[] values)
+    {
+      WriteArrayProperty(propertyName, SaveConstants.IntProperty, out long lengthOffset, out long countOffset, count: values.Length);
+      foreach (int value in values)
+      {
+        Write(value);
+      }
+
+      PatchArrayLength(lengthOffset, countOffset);
     }
 
     public void WriteMapProperty(string propertyName,

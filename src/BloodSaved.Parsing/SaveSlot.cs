@@ -13,6 +13,17 @@ namespace BloodSaved.Parsing
     private static readonly IReadOnlyList<byte> s_cipheredPreamble = [0x7d, 0x6d, 0x7d, 0x6e];
     private static readonly IReadOnlyList<byte> s_plainPreamble = [0x47, 0x56, 0x41, 0x53];
 
+    //sections the editor can create in saves that lack them, in the order they are written
+    private static readonly string[] s_creatableSections =
+    [
+      "m_RoomInfo",
+      VisitedArea.SectionName,
+      SaveConstants.EventListenerManager,
+      SaveConstants.GraveManager,
+      SaveConstants.QuestData,
+      SaveConstants.ScenarioFlags
+    ];
+
     private Header _header;
     private string _saveClassName;
     private List<SaveSection> _saveSections;
@@ -107,7 +118,7 @@ namespace BloodSaved.Parsing
 
     public string GenerateSvgMap()
     {
-      int dataWidth = 200;
+
       int dataHeight = 100;
       int roomHeight = 10;
       int roomWidth = 20;
@@ -132,24 +143,12 @@ namespace BloodSaved.Parsing
         </linearGradient>
       </defs>");
 
-      int traversedRoomCount = 0;
-      for (int i = 0; i < SaveConstants.CompleteMap.Length; i++)
+      foreach (MapRoom room in GetMapRooms())
       {
-        int bottomLeftOriginY = i / dataWidth;
-        int topLeftOriginY = (dataHeight - bottomLeftOriginY) - 1;
-        int x = i % dataWidth;
-
-        if (SaveConstants.CompleteMap[i] != 0)
-        {
-          bool isTraversed = m_Traverse.TraverseData[i] != 0;
-          svgBuilder.AppendLine($@"<rect width=""{roomWidth}"" height=""{roomHeight}"" x=""{x * roomWidth}"" y=""{topLeftOriginY * roomHeight}"" fill=""url(#{(isTraversed ? "completed" : "missing")})"" style=""stroke-width:1;stroke:{(isTraversed ? "#ffffff" : "#ff0000")};"" />");
-
-          if (isTraversed)
-          {
-            traversedRoomCount++;
-          }
-        }
+        svgBuilder.AppendLine($@"<rect width=""{roomWidth}"" height=""{roomHeight}"" x=""{room.X * roomWidth}"" y=""{room.Y * roomHeight}"" fill=""url(#{(room.IsDiscovered ? "completed" : "missing")})"" style=""stroke-width:1;stroke:{(room.IsDiscovered ? "#ffffff" : "#ff0000")};"" />");
       }
+
+      int traversedRoomCount = GetTraversedRoomCount();
       svgBuilder.AppendLine($@"<text x=""{roomWidth * 10}"" y=""{roomHeight * minYRoom}"" fill=""#ffffff"" font-size=""30"">{traversedRoomCount}/{SaveConstants.TotalRooms} - {(traversedRoomCount / (double)SaveConstants.TotalRooms).ToString("P2")}</text>");
       svgBuilder.AppendLine(@"</svg>");
       string mapSvgData = svgBuilder.ToString();
@@ -176,16 +175,7 @@ namespace BloodSaved.Parsing
 
     public int GetTraversedRoomCount()
     {
-      int traversedRoomCount = 0;
-      for (int i = 0; i < SaveConstants.CompleteMap.Length; i++)
-      {
-        if (SaveConstants.CompleteMap[i] != 0 && m_Traverse.TraverseData[i] != 0)
-        {
-          traversedRoomCount++;
-        }
-      }
-
-      return traversedRoomCount;
+      return GetMapRooms().Count(room => room.IsDiscovered);
     }
 
     public void SetMapFullyDiscovered()
@@ -242,7 +232,7 @@ namespace BloodSaved.Parsing
       }
 
       //decrypt the data if needed
-      if (Enumerable.SequenceEqual(s_cipheredPreamble, saveData.Take(4)))
+      if (saveSlot._isEncrypted)
       {
         saveData = Crypt(saveData);
       }
@@ -273,23 +263,15 @@ namespace BloodSaved.Parsing
 
         while (true)
         {
-          saveReader.SetCheckpoint();
-
-          string name = saveReader.ReadLengthPrefixedString();
-
-          if (string.Equals(name, SaveConstants.None))
+          if (!saveReader.TryPeekProperty(out string name, out string type))
           {
             break;
           }
 
-          string type = saveReader.ReadLengthPrefixedString();
-          saveReader.Reset();
-
           switch (type)
           {
             case SaveConstants.StructProperty:
-              saveReader.ReadStructProperty(name, out _, out int structPropertyLength, out _);
-              saveReader.Skip(structPropertyLength);
+              saveReader.SkipStructProperty(name);
               break;
             case SaveConstants.BoolProperty:
               saveReader.ReadBoolProperty(name);
@@ -301,12 +283,10 @@ namespace BloodSaved.Parsing
               saveReader.ReadFloatProperty(name);
               break;
             case SaveConstants.MapProperty:
-              saveReader.ReadMapProperty(name, out _, out _, out int mapPropertyLength, out _);
-              saveReader.Skip(mapPropertyLength - 8);//the length includes 4 null pad bytes and 4 bytes for the count 
+              saveReader.SkipMapProperty(name);
               break;
             case SaveConstants.ArrayProperty:
-              saveReader.ReadArrayProperty(name, out _, out int arrayPropertyLength, out _);
-              saveReader.Skip(arrayPropertyLength - 4);//the length includes 4 bytes for the count 
+              saveReader.SkipArrayProperty(name);
               break;
             case SaveConstants.UInt32Property:
               saveReader.ReadLengthPrefixedString();//name
@@ -317,14 +297,7 @@ namespace BloodSaved.Parsing
               throw new InvalidDataException($"Unknown save section type of '{type}' at offset {saveReader.BaseStream.Position}.");
           }
 
-          saveSlot._saveSections.Add(new SaveSection
-          {
-            Name = name,
-            Type = type,
-            StartOffset = saveReader.Checkpoint,
-            EndOffset = saveReader.CurrentPosition,
-            Data = saveReader.CloneFromCheckpoint()
-          });
+          saveSlot._saveSections.Add(saveReader.CloneSectionFromCheckpoint(name, type));
         }
 
         saveReader.VerifyNullPadBytes(4);
@@ -339,22 +312,19 @@ namespace BloodSaved.Parsing
       saveSlot.Info = Info.Deserialize(saveSlot._saveSections
         .Single(s => s.Name == SaveConstants.Info));
 
-      if (saveSlot._saveSections.Any(s => s.Name == SaveConstants.CompletedTutorials))
+      if (saveSlot.FindSection(SaveConstants.CompletedTutorials) is SaveSection completedTutorialsSection)
       {
-        saveSlot.CompletedTutorials = CompletedTutorials.Deserialize(saveSlot._saveSections
-        .Single(s => s.Name == SaveConstants.CompletedTutorials));
+        saveSlot.CompletedTutorials = CompletedTutorials.Deserialize(completedTutorialsSection);
       }
 
-      if (saveSlot._saveSections.Any(s => s.Name == "m_RoomInfo"))
+      if (saveSlot.FindSection("m_RoomInfo") is SaveSection roomInfoSection)
       {
-        saveSlot.m_RoomInfo = m_RoomInfo.Deserialize(saveSlot._saveSections
-        .Single(s => s.Name == "m_RoomInfo"));
+        saveSlot.m_RoomInfo = m_RoomInfo.Deserialize(roomInfoSection);
       }
 
-      if (saveSlot._saveSections.Any(s => s.Name == VisitedArea.SectionName))
+      if (saveSlot.FindSection(VisitedArea.SectionName) is SaveSection visitedAreaSection)
       {
-        saveSlot.VisitedArea = VisitedArea.Deserialize(saveSlot._saveSections
-          .Single(s => s.Name == VisitedArea.SectionName));
+        saveSlot.VisitedArea = VisitedArea.Deserialize(visitedAreaSection);
       }
 
       //map data
@@ -371,37 +341,37 @@ namespace BloodSaved.Parsing
       saveSlot.ShardPossession = ShardPossession.Deserialize(saveSlot._saveSections
         .Single(s => s.Name == SaveConstants.ShardPossession));
 
-      if (saveSlot._saveSections.Any(s => s.Name == SaveConstants.GameRecord))
+      if (saveSlot.FindSection(SaveConstants.GameRecord) is SaveSection gameRecordSection)
       {
-        saveSlot.GameRecord = GameRecord.Deserialize(saveSlot._saveSections
-          .Single(s => s.Name == SaveConstants.GameRecord));
+        saveSlot.GameRecord = GameRecord.Deserialize(gameRecordSection);
       }
 
-      if (saveSlot._saveSections.Any(s => s.Name == SaveConstants.EventListenerManager))
+      if (saveSlot.FindSection(SaveConstants.EventListenerManager) is SaveSection eventListenerManagerSection)
       {
-        saveSlot.EventListenerManager = EventListenerManager.Deserialize(saveSlot._saveSections
-          .Single(s => s.Name == SaveConstants.EventListenerManager));
+        saveSlot.EventListenerManager = EventListenerManager.Deserialize(eventListenerManagerSection);
       }
 
-      if (saveSlot._saveSections.Any(s => s.Name == SaveConstants.GraveManager))
+      if (saveSlot.FindSection(SaveConstants.GraveManager) is SaveSection graveManagerSection)
       {
-        saveSlot.GraveManager = GraveManager.Deserialize(saveSlot._saveSections
-          .Single(s => s.Name == SaveConstants.GraveManager));
+        saveSlot.GraveManager = GraveManager.Deserialize(graveManagerSection);
       }
 
-      if (saveSlot._saveSections.Any(s => s.Name == SaveConstants.QuestData))
+      if (saveSlot.FindSection(SaveConstants.QuestData) is SaveSection questDataSection)
       {
-        saveSlot.QuestData = QuestData.Deserialize(saveSlot._saveSections
-          .Single(s => s.Name == SaveConstants.QuestData));
+        saveSlot.QuestData = QuestData.Deserialize(questDataSection);
       }
 
-      if (saveSlot._saveSections.Any(s => s.Name == SaveConstants.ScenarioFlags))
+      if (saveSlot.FindSection(SaveConstants.ScenarioFlags) is SaveSection scenarioFlagsSection)
       {
-        saveSlot.ScenarioFlags = ScenarioFlags.Deserialize(saveSlot._saveSections
-          .Single(s => s.Name == SaveConstants.ScenarioFlags));
+        saveSlot.ScenarioFlags = ScenarioFlags.Deserialize(scenarioFlagsSection);
       }
 
       return saveSlot;
+    }
+
+    private SaveSection? FindSection(string name)
+    {
+      return _saveSections.SingleOrDefault(s => s.Name == name);
     }
 
     public void Save(string filename,
@@ -451,26 +421,8 @@ namespace BloodSaved.Parsing
             case "m_Traverse":
               writer.Write(_traverseSectionDirty ? m_Traverse.Serialize() : section.Data);
               break;
-            case "m_RoomInfo":
-              writer.Write(m_RoomInfo?.IsDirty == true ? m_RoomInfo.Serialize() : section.Data);
-              break;
-            case "VisitedArea":
-              writer.Write(VisitedArea?.IsDirty == true ? VisitedArea.Serialize() : section.Data);
-              break;
-            case SaveConstants.EventListenerManager:
-              writer.Write(EventListenerManager?.IsDirty == true ? EventListenerManager.Serialize() : section.Data);
-              break;
-            case SaveConstants.GraveManager:
-              writer.Write(GraveManager?.IsDirty == true ? GraveManager.Serialize() : section.Data);
-              break;
-            case SaveConstants.QuestData:
-              writer.Write(QuestData?.IsDirty == true ? QuestData.Serialize() : section.Data);
-              break;
-            case SaveConstants.ScenarioFlags:
-              writer.Write(ScenarioFlags?.IsDirty == true ? ScenarioFlags.Serialize() : section.Data);
-              break;
             default:
-              writer.Write(section.Data);
+              writer.Write(SerializeIfDirty(section.Name) ?? section.Data);
               break;
           }
         }
@@ -575,108 +527,36 @@ namespace BloodSaved.Parsing
       HashSet<string> synthesizedSections)
     {
       int nextOrder = GetTopLevelSectionOrder(nextSectionName);
-      WriteSynthesizedTopLevelSection(
-        writer,
-        "m_RoomInfo",
-        GetTopLevelSectionOrder("m_RoomInfo"),
-        nextOrder,
-        presentSections,
-        synthesizedSections);
-      WriteSynthesizedTopLevelSection(
-        writer,
-        VisitedArea.SectionName,
-        GetTopLevelSectionOrder(VisitedArea.SectionName),
-        nextOrder,
-        presentSections,
-        synthesizedSections);
-      WriteSynthesizedTopLevelSection(
-        writer,
-        SaveConstants.EventListenerManager,
-        GetTopLevelSectionOrder(SaveConstants.EventListenerManager),
-        nextOrder,
-        presentSections,
-        synthesizedSections);
-      WriteSynthesizedTopLevelSection(
-        writer,
-        SaveConstants.GraveManager,
-        GetTopLevelSectionOrder(SaveConstants.GraveManager),
-        nextOrder,
-        presentSections,
-        synthesizedSections);
-      WriteSynthesizedTopLevelSection(
-        writer,
-        SaveConstants.QuestData,
-        GetTopLevelSectionOrder(SaveConstants.QuestData),
-        nextOrder,
-        presentSections,
-        synthesizedSections);
-      WriteSynthesizedTopLevelSection(
-        writer,
-        SaveConstants.ScenarioFlags,
-        GetTopLevelSectionOrder(SaveConstants.ScenarioFlags),
-        nextOrder,
-        presentSections,
-        synthesizedSections);
+      foreach (string sectionName in s_creatableSections)
+      {
+        if (GetTopLevelSectionOrder(sectionName) >= nextOrder
+          || presentSections.Contains(sectionName)
+          || synthesizedSections.Contains(sectionName))
+        {
+          continue;
+        }
+
+        if (SerializeIfDirty(sectionName) is byte[] data)
+        {
+          writer.Write(data);
+          synthesizedSections.Add(sectionName);
+        }
+      }
     }
 
-    private void WriteSynthesizedTopLevelSection(
-      SaveWriter writer,
-      string sectionName,
-      int sectionOrder,
-      int nextOrder,
-      HashSet<string> presentSections,
-      HashSet<string> synthesizedSections)
+    /// <summary>Returns null for a section that has no changes or doesn't track them; its original bytes must be kept.</summary>
+    private byte[]? SerializeIfDirty(string sectionName)
     {
-      if (sectionOrder >= nextOrder
-        || presentSections.Contains(sectionName)
-        || !synthesizedSections.Add(sectionName))
+      return sectionName switch
       {
-        return;
-      }
-
-      if (string.Equals(sectionName, SaveConstants.GraveManager, StringComparison.Ordinal)
-        && GraveManager?.IsDirty == true)
-      {
-        writer.Write(GraveManager.Serialize());
-        return;
-      }
-
-      if (string.Equals(sectionName, "m_RoomInfo", StringComparison.Ordinal)
-        && m_RoomInfo?.IsDirty == true)
-      {
-        writer.Write(m_RoomInfo.Serialize());
-        return;
-      }
-
-      if (string.Equals(sectionName, VisitedArea.SectionName, StringComparison.Ordinal)
-        && VisitedArea?.IsDirty == true)
-      {
-        writer.Write(VisitedArea.Serialize());
-        return;
-      }
-
-      if (string.Equals(sectionName, SaveConstants.EventListenerManager, StringComparison.Ordinal)
-        && EventListenerManager?.IsDirty == true)
-      {
-        writer.Write(EventListenerManager.Serialize());
-        return;
-      }
-
-      if (string.Equals(sectionName, SaveConstants.QuestData, StringComparison.Ordinal)
-        && QuestData?.IsDirty == true)
-      {
-        writer.Write(QuestData.Serialize());
-        return;
-      }
-
-      if (string.Equals(sectionName, SaveConstants.ScenarioFlags, StringComparison.Ordinal)
-        && ScenarioFlags?.IsDirty == true)
-      {
-        writer.Write(ScenarioFlags.Serialize());
-        return;
-      }
-
-      synthesizedSections.Remove(sectionName);
+        "m_RoomInfo" when m_RoomInfo?.IsDirty == true => m_RoomInfo.Serialize(),
+        VisitedArea.SectionName when VisitedArea?.IsDirty == true => VisitedArea.Serialize(),
+        SaveConstants.EventListenerManager when EventListenerManager?.IsDirty == true => EventListenerManager.Serialize(),
+        SaveConstants.GraveManager when GraveManager?.IsDirty == true => GraveManager.Serialize(),
+        SaveConstants.QuestData when QuestData?.IsDirty == true => QuestData.Serialize(),
+        SaveConstants.ScenarioFlags when ScenarioFlags?.IsDirty == true => ScenarioFlags.Serialize(),
+        _ => null,
+      };
     }
 
     private static int GetTopLevelSectionOrder(string? sectionName)
@@ -705,21 +585,16 @@ namespace BloodSaved.Parsing
           throw new ArgumentException($"Inventory updates require {nameof(InventoryItem)} instances.", nameof(items));
         }
 
-        if (item is SkillShard)
-        {
-          ApplyInventoryItemUpdate(inventoryItem);
-          ApplySkillShardUpdate((SkillShard)item);
-          continue;
-        }
-
-        if (item is Shard shard)
-        {
-          ApplyInventoryItemUpdate(inventoryItem);
-          ApplyShardUpdate(shard);
-          continue;
-        }
-
         ApplyInventoryItemUpdate(inventoryItem);
+
+        if (item is SkillShard skillShard)
+        {
+          ApplySkillShardUpdate(skillShard);
+        }
+        else if (item is Shard shard)
+        {
+          ApplyShardUpdate(shard);
+        }
       }
     }
 
@@ -750,21 +625,11 @@ namespace BloodSaved.Parsing
       Shard? existingShard = ShardPossession.Shards.SingleOrDefault(s => s.ItemId == shard.ItemId);
       if (existingShard == null)
       {
-        ShardPossession.Shards.Add(new Shard
-        {
-          ItemId = shard.ItemId,
-          Quantity = shard.Quantity,
-          GradeValue = shard.GradeValue,
-          Rank = shard.Rank,
-          RankValue = shard.RankValue
-        });
-        return;
+        existingShard = new Shard { ItemId = shard.ItemId };
+        ShardPossession.Shards.Add(existingShard);
       }
 
-      existingShard.Quantity = shard.Quantity;
-      existingShard.GradeValue = shard.GradeValue;
-      existingShard.Rank = shard.Rank;
-      existingShard.RankValue = shard.RankValue;
+      CopyGradeAndRank(shard, existingShard);
     }
 
     private void ApplySkillShardUpdate(SkillShard skillShard)
@@ -772,23 +637,20 @@ namespace BloodSaved.Parsing
       SkillShard? existingSkillShard = ShardPossession.Skills.SingleOrDefault(s => s.ItemId == skillShard.ItemId);
       if (existingSkillShard == null)
       {
-        ShardPossession.Skills.Add(new SkillShard
-        {
-          ItemId = skillShard.ItemId,
-          IsOn = skillShard.IsOn,
-          Quantity = skillShard.Quantity,
-          GradeValue = skillShard.GradeValue,
-          Rank = skillShard.Rank,
-          RankValue = skillShard.RankValue
-        });
-        return;
+        existingSkillShard = new SkillShard { ItemId = skillShard.ItemId, IsOn = skillShard.IsOn };
+        ShardPossession.Skills.Add(existingSkillShard);
       }
 
-      // IsOn is left alone: callers only edit grade and rank, so theirs is just the default.
-      existingSkillShard.Quantity = skillShard.Quantity;
-      existingSkillShard.GradeValue = skillShard.GradeValue;
-      existingSkillShard.Rank = skillShard.Rank;
-      existingSkillShard.RankValue = skillShard.RankValue;
+      // An existing IsOn is left alone: callers only edit grade and rank, so theirs is just the default.
+      CopyGradeAndRank(skillShard, existingSkillShard);
+    }
+
+    private static void CopyGradeAndRank(Shard source, Shard target)
+    {
+      target.Quantity = source.Quantity;
+      target.GradeValue = source.GradeValue;
+      target.Rank = source.Rank;
+      target.RankValue = source.RankValue;
     }
   }
 }

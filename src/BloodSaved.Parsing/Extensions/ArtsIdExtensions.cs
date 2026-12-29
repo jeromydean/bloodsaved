@@ -8,21 +8,18 @@ namespace BloodSaved.Parsing.Extensions
   {
     public static bool HasCodexKey(this ArtsId artsId)
     {
-      FieldInfo? field = typeof(ArtsId).GetField(artsId.ToString());
-      return field?.GetCustomAttribute<ArtsIdKeyAttribute>() != null;
+      return artsId.GetAttribute<ArtsIdKeyAttribute>() != null;
     }
 
     public static string GetArtsIdKey(this ArtsId artsId)
     {
-      FieldInfo? field = typeof(ArtsId).GetField(artsId.ToString());
-      ArtsIdKeyAttribute? keyAttribute = field?.GetCustomAttribute<ArtsIdKeyAttribute>();
+      ArtsIdKeyAttribute? keyAttribute = artsId.GetAttribute<ArtsIdKeyAttribute>();
       return keyAttribute?.Key ?? artsId.ToString();
     }
 
     public static string GetTechniqueName(this ArtsId artsId)
     {
-      FieldInfo? field = typeof(ArtsId).GetField(artsId.ToString());
-      TechniqueNameAttribute? nameAttribute = field?.GetCustomAttribute<TechniqueNameAttribute>();
+      TechniqueNameAttribute? nameAttribute = artsId.GetAttribute<TechniqueNameAttribute>();
       return nameAttribute?.Name ?? artsId.ToString();
     }
 
@@ -50,8 +47,7 @@ namespace BloodSaved.Parsing.Extensions
 
     public static bool HasMastery(this ArtsId artsId)
     {
-      FieldInfo? field = typeof(ArtsId).GetField(artsId.ToString());
-      HasMasteryAttribute? masteryAttribute = field?.GetCustomAttribute<HasMasteryAttribute>();
+      HasMasteryAttribute? masteryAttribute = artsId.GetAttribute<HasMasteryAttribute>();
       return masteryAttribute?.HasMastery ?? true;
     }
 
@@ -70,8 +66,7 @@ namespace BloodSaved.Parsing.Extensions
 
     public static int GetArrayIndex(this ArtsId artsId)
     {
-      FieldInfo? field = typeof(ArtsId).GetField(artsId.ToString());
-      TechniqueArrayIndexAttribute? indexAttribute = field?.GetCustomAttribute<TechniqueArrayIndexAttribute>();
+      TechniqueArrayIndexAttribute? indexAttribute = artsId.GetAttribute<TechniqueArrayIndexAttribute>();
       if (indexAttribute != null)
       {
         return indexAttribute.Index;
@@ -92,6 +87,12 @@ namespace BloodSaved.Parsing.Extensions
       }
 
       return TechniqueArrayIndexMap.TryGetArtsIdForIndex(arrayIndex, out artsId);
+    }
+
+    private static TAttribute? GetAttribute<TAttribute>(this ArtsId artsId)
+      where TAttribute : Attribute
+    {
+      return typeof(ArtsId).GetField(artsId.ToString())?.GetCustomAttribute<TAttribute>();
     }
   }
 }

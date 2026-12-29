@@ -22,10 +22,7 @@ namespace BloodSaved.Parsing.Sections
       //200 block X axis by 100 block Y axis = 20000
       m_Traverse.TraverseData = saveReader.ReadBytes(statusDataCount);
 
-      if (!saveReader.EndOfStream)
-      {
-        throw new InvalidDataException($"Expected end of '{nameof(m_Traverse)}' element.");
-      }
+      saveReader.VerifyEndOfElement(nameof(m_Traverse));
 
       return m_Traverse;
     }
@@ -56,16 +53,9 @@ namespace BloodSaved.Parsing.Sections
     public byte[] Serialize()
     {
       using SaveWriter saveWriter = new SaveWriter();
-      saveWriter.WriteArrayProperty("m_Traverse", SaveConstants.ByteProperty, out long traverseLengthOffset, out _, count: TraverseDataLength);
-      long startStructureStartOffset = saveWriter.CurrentPosition - 4;
-
+      saveWriter.WriteArrayProperty("m_Traverse", SaveConstants.ByteProperty, out long lengthOffset, out long countOffset, count: TraverseDataLength);
       saveWriter.Write(TraverseData);
-
-      int structureLength = (int)(saveWriter.CurrentPosition - startStructureStartOffset);
-      saveWriter.SetCheckpoint();
-      saveWriter.SetPosition(traverseLengthOffset);
-      saveWriter.Write(structureLength);
-      saveWriter.Reset();
+      saveWriter.PatchArrayLength(lengthOffset, countOffset);
 
       return saveWriter.ToArray();
     }

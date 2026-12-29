@@ -18,11 +18,7 @@ namespace BloodSaved.Parsing.Sections
       m_RoomInfo m_RoomInfo = new m_RoomInfo();
       using (SaveReader saveReader = new SaveReader(saveSection.Data))
       {
-        saveReader.ReadArrayProperty(SectionName, out string arrayType, out _, out int roomCount);
-        if (!string.Equals(arrayType, SaveConstants.StructProperty, StringComparison.Ordinal))
-        {
-          throw new InvalidDataException($"{SectionName} array type of '{arrayType}' is not correct, expected StructProperty.");
-        }
+        saveReader.ReadTypedArrayProperty(SectionName, SaveConstants.StructProperty, out _, out int roomCount);
 
         saveReader.ReadStructProperty(SectionName, out string structName, out _, out Guid structId);
         if (!string.Equals(structName, StructName, StringComparison.Ordinal))
@@ -40,10 +36,7 @@ namespace BloodSaved.Parsing.Sections
           m_RoomInfo.Rooms.Add(new RoomInfoEntry(roomName, isCompleted));
         }
 
-        if (!saveReader.EndOfStream)
-        {
-          throw new InvalidDataException($"Expected end of '{nameof(m_RoomInfo)}' element.");
-        }
+        saveReader.VerifyEndOfElement(SectionName);
       }
 
       return m_RoomInfo;
@@ -96,21 +89,9 @@ namespace BloodSaved.Parsing.Sections
         saveWriter.WriteLengthPrefixedString(SaveConstants.None);
       }
 
-      long resumePosition = saveWriter.CurrentPosition;
-      saveWriter.SetPosition(structLengthOffset);
-      saveWriter.Write((int)(resumePosition - payloadStart));
-      saveWriter.SetPosition(resumePosition);
-
-      PatchArrayLengthOnly(saveWriter, lengthOffset, countOffset);
+      saveWriter.PatchStructLength(structLengthOffset, payloadStart);
+      saveWriter.PatchArrayLength(lengthOffset, countOffset);
       return saveWriter.ToArray();
-    }
-
-    private static void PatchArrayLengthOnly(SaveWriter saveWriter, long lengthOffset, long countOffset)
-    {
-      long resumePosition = saveWriter.CurrentPosition;
-      saveWriter.SetPosition(lengthOffset);
-      saveWriter.Write((int)(resumePosition - countOffset));
-      saveWriter.SetPosition(resumePosition);
     }
   }
 

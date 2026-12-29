@@ -41,23 +41,8 @@ namespace BloodSaved.Parsing.Sections
     {
       VisitedArea visitedArea = new();
       using SaveReader saveReader = new(saveSection.Data);
-      saveReader.ReadArrayProperty(SectionName, out string arrayType, out int arrayLength, out int count);
-      if (!string.Equals(arrayType, SaveConstants.NameProperty, StringComparison.Ordinal))
-      {
-        throw new InvalidDataException($"{SectionName} array type of '{arrayType}' is not correct, expected NameProperty.");
-      }
-
-      long arrayEnd = saveReader.CurrentPosition - 4 + arrayLength;
-      for (int i = 0; i < count; i++)
-      {
-        visitedArea.Areas.Add(saveReader.ReadLengthPrefixedString());
-      }
-
-      saveReader.BaseStream.Position = arrayEnd;
-      if (!saveReader.EndOfStream)
-      {
-        throw new InvalidDataException($"Expected end of '{nameof(VisitedArea)}' element.");
-      }
+      visitedArea.Areas.AddRange(saveReader.ReadNameArrayProperty(SectionName));
+      saveReader.VerifyEndOfElement(SectionName);
 
       return visitedArea;
     }
@@ -78,22 +63,8 @@ namespace BloodSaved.Parsing.Sections
     public byte[] Serialize()
     {
       using SaveWriter saveWriter = new();
-      saveWriter.WriteArrayProperty(SectionName, SaveConstants.NameProperty, out long lengthOffset, out long countOffset, count: Areas.Count);
-      foreach (string area in Areas)
-      {
-        saveWriter.WriteLengthPrefixedString(area);
-      }
-
-      PatchArrayLengthOnly(saveWriter, lengthOffset, countOffset);
+      saveWriter.WriteNameArrayProperty(SectionName, Areas);
       return saveWriter.ToArray();
-    }
-
-    private static void PatchArrayLengthOnly(SaveWriter saveWriter, long lengthOffset, long countOffset)
-    {
-      long resumePosition = saveWriter.CurrentPosition;
-      saveWriter.SetPosition(lengthOffset);
-      saveWriter.Write((int)(resumePosition - countOffset));
-      saveWriter.SetPosition(resumePosition);
     }
   }
 }

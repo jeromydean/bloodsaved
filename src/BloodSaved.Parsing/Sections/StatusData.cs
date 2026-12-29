@@ -73,17 +73,10 @@ namespace BloodSaved.Parsing.Sections
 
         while (true)
         {
-          saveReader.SetCheckpoint();
-
-          string name = saveReader.ReadLengthPrefixedString();
-
-          if (string.Equals(name, SaveConstants.None))
+          if (!saveReader.TryPeekProperty(out string name, out string type))
           {
             break;
           }
-
-          string type = saveReader.ReadLengthPrefixedString();
-          saveReader.Reset();
 
           switch (type)
           {
@@ -133,37 +126,24 @@ namespace BloodSaved.Parsing.Sections
               }
               break;
             case SaveConstants.MapProperty:
-              saveReader.ReadMapProperty(name, out _, out _, out int mapPropertyLength, out _);
-              saveReader.Skip(mapPropertyLength - 8);//the length includes 4 null pad bytes and 4 bytes for the count 
+              saveReader.SkipMapProperty(name);
               break;
             case SaveConstants.ArrayProperty:
-              saveReader.ReadArrayProperty(name, out _, out int arrayPropertyLength, out _);
-              saveReader.Skip(arrayPropertyLength - 4);//the length includes 4 bytes for the count 
+              saveReader.SkipArrayProperty(name);
               break;
             case SaveConstants.StructProperty:
-              saveReader.ReadStructProperty(name, out _, out int structPropertyLength, out _);
-              saveReader.Skip(structPropertyLength);
+              saveReader.SkipStructProperty(name);
               break;
             default:
               throw new NotImplementedException();
           }
 
-          statusData._saveSections.Add(new SaveSection
-          {
-            Name = name,
-            Type = type,
-            StartOffset = saveReader.Checkpoint,
-            EndOffset = saveReader.CurrentPosition,
-            Data = saveReader.CloneFromCheckpoint()
-          });
+          statusData._saveSections.Add(saveReader.CloneSectionFromCheckpoint(name, type));
         }
 
         saveReader.VerifyNullPadBytes(4);
 
-        if (!saveReader.EndOfStream)
-        {
-          throw new InvalidDataException($"Expected end of '{nameof(StatusData)}' element.");
-        }
+        saveReader.VerifyEndOfElement(nameof(StatusData));
       }
 
       return statusData;
@@ -218,11 +198,7 @@ namespace BloodSaved.Parsing.Sections
               saveWriter.Write(familiarExperience.Value);
             }
 
-            int m_familiarTotalExperienceLength = (int)(saveWriter.CurrentPosition - (familiarTotalExperienceCountOffset - 4));
-            saveWriter.SetCheckpoint();
-            saveWriter.SetPosition(familiarTotalExperienceLengthOffset);
-            saveWriter.Write(m_familiarTotalExperienceLength);
-            saveWriter.Reset();
+            saveWriter.PatchMapLength(familiarTotalExperienceLengthOffset, familiarTotalExperienceCountOffset);
           }
           else
           {
@@ -233,11 +209,7 @@ namespace BloodSaved.Parsing.Sections
         saveWriter.WriteLengthPrefixedString(SaveConstants.None);
         saveWriter.Write(0);
 
-        int statusDataLength = (int)(saveWriter.CurrentPosition - statusDataCountOffset);
-        saveWriter.SetPosition(statusDataLengthOffset);
-        saveWriter.Write(statusDataLength);
-        saveWriter.SetPosition(statusDataCountOffset);
-        saveWriter.Write(statusDataLength - 4);
+        saveWriter.PatchByteArrayLength(statusDataLengthOffset, statusDataCountOffset);
 
         return saveWriter.ToArray();
       }

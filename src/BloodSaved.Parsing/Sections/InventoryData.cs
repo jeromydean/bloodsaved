@@ -6,6 +6,26 @@ namespace BloodSaved.Parsing.Sections
 {
   public class InventoryData : ISerializableSection<InventoryData>
   {
+    //the save groups items into these sets, in this order; skill shards are stored separately after them
+    private static readonly IReadOnlyList<ItemCategory>[] s_inventorySets =
+    [
+      [ItemCategory.Weapon],
+      [ItemCategory.Bullet],
+      [ItemCategory.BodyArmor],
+      [ItemCategory.HeadArmor],
+      [ItemCategory.Accessory],
+      [ItemCategory.Scarves],
+      [ItemCategory.Potion, ItemCategory.Food],
+      [ItemCategory.Materials, ItemCategory.Ingredients, ItemCategory.Seed],
+      [ItemCategory.Key],
+      [ItemCategory.Book],
+      [ItemCategory.ConjureShards],
+      [ItemCategory.ManipulativeShards],
+      [ItemCategory.DirectionalShards],
+      [ItemCategory.PassiveShards],
+      [ItemCategory.FamiliarShards]
+    ];
+
     private byte _magicByte1;
     private byte _magicByte2;
 
@@ -24,13 +44,8 @@ namespace BloodSaved.Parsing.Sections
       InventoryData inventoryData = new InventoryData();
       using (SaveReader saveReader = new SaveReader(saveSection.Data))
       {
-        saveReader.ReadArrayProperty(SaveConstants.InventoryData, out string inventoryDataArrayType, out int inventoryDataLength, out int inventoryDataCount);
+        saveReader.ReadTypedArrayProperty(SaveConstants.InventoryData, SaveConstants.ByteProperty, out int inventoryDataLength, out int inventoryDataCount);
         long inventoryDataCountOffset = saveReader.CurrentPosition - 4;
-
-        if (!string.Equals(inventoryDataArrayType, SaveConstants.ByteProperty))
-        {
-          throw new InvalidDataException($"InventoryData array type of '{inventoryDataArrayType}' is not correct, expected ByteProperty.");
-        }
 
         //equipped list
         {
@@ -48,46 +63,26 @@ namespace BloodSaved.Parsing.Sections
           int inventorySetCount = 0;
           int inventorySetSize = saveReader.ReadInt32();
 
-          while (inventorySetIndex < 15)
+          while (inventorySetIndex < s_inventorySets.Length)
           {
-            HashSet<ItemCategory> setIndexCategories = new HashSet<ItemCategory>(new[] { (ItemCategory)inventorySetIndex });
-            if (inventorySetIndex == 6)
-            {
-              setIndexCategories = new HashSet<ItemCategory>(new[] { ItemCategory.Potion, ItemCategory.Food });
-            }
-            else if (inventorySetIndex == 7)
-            {
-              setIndexCategories = new HashSet<ItemCategory>(new[] { ItemCategory.Materials, ItemCategory.Ingredients, ItemCategory.Seed });
-            }
-            else if (inventorySetIndex >= 8)
-            {
-              setIndexCategories = new HashSet<ItemCategory>(new[] { (ItemCategory)(inventorySetIndex + 3) });
-            }
-
             ItemId itemId = saveReader.ReadLengthPrefixedString().ToItemId();
             ItemCategory itemIdCategory = itemId.GetCategory();
 
             //verify the setIndexCategory and item category match
-            if (!setIndexCategories.Contains(itemIdCategory))
+            if (!s_inventorySets[inventorySetIndex].Contains(itemIdCategory))
             {
               throw new InvalidDataException($"Item category ('{itemIdCategory}') does not match the inventory set category.");
             }
 
-            inventoryData.Items.Add(new InventoryItem
-            {
-              ItemId = itemId,
-              Quantity = saveReader.ReadInt32(),
-              Index = saveReader.ReadInt32(),
-              FlagBytes = InventoryFlagBytes.Copy(saveReader.ReadBytes(InventoryFlagBytes.Size))
-            });
+            inventoryData.Items.Add(ReadItem(saveReader, itemId));
 
             inventorySetCount++;
             if (inventorySetCount == inventorySetSize)
             {
-              while (inventorySetIndex < 15)
+              while (inventorySetIndex < s_inventorySets.Length)
               {
                 inventorySetIndex++;
-                if (inventorySetIndex < 15)
+                if (inventorySetIndex < s_inventorySets.Length)
                 {
                   inventorySetSize = saveReader.ReadInt32();
 
@@ -110,22 +105,7 @@ namespace BloodSaved.Parsing.Sections
           int skillShardCount = saveReader.ReadInt32();
           for (int s = 0; s < skillShardCount; s++)
           {
-            ItemId itemId = saveReader.ReadLengthPrefixedString().ToItemId();
-            ItemCategory itemIdCategory = itemId.GetCategory();
-
-            //verify the setIndexCategory and item category match
-            if (ItemCategory.SkillShards != itemIdCategory)
-            {
-              throw new InvalidDataException($"Item category ('{itemIdCategory}') does not match the inventory set category ('{ItemCategory.SkillShards}').");
-            }
-
-            inventoryData.Items.Add(new InventoryItem
-            {
-              ItemId = itemId,
-              Quantity = saveReader.ReadInt32(),
-              Index = saveReader.ReadInt32(),
-              FlagBytes = InventoryFlagBytes.Copy(saveReader.ReadBytes(InventoryFlagBytes.Size))
-            });
+            inventoryData.Items.Add(ReadItem(saveReader, saveReader.ReadItemId(ItemCategory.SkillShards)));
           }
         }
 
@@ -137,16 +117,7 @@ namespace BloodSaved.Parsing.Sections
           throw new InvalidDataException($"Expected end of 'InventoryData' section.");
         }
 
-        int inventoryDataActualLength = (int)(saveReader.CurrentPosition - inventoryDataCountOffset);
-        if (inventoryDataActualLength != inventoryDataLength)
-        {
-          throw new InvalidDataException($"InventoryData section has invalid length specified, specifed={inventoryDataLength}, actual={inventoryDataActualLength}.");
-        }
-
-        if (inventoryDataActualLength - 4 != inventoryDataCount)
-        {
-          throw new InvalidDataException($"InventoryData section has invalid count specified, specifed={inventoryDataCount}, actual={(inventoryDataActualLength - 4)}.");
-        }
+        saveReader.VerifyByteArrayLength(SaveConstants.InventoryData, inventoryDataCountOffset, inventoryDataLength, inventoryDataCount);
       }
       return inventoryData;
     }
@@ -162,80 +133,49 @@ namespace BloodSaved.Parsing.Sections
           saveWriter.WriteLengthPrefixedString(equippedItem);
         }
 
-        for (int category = 0; category <= (int)ItemCategory.FamiliarShards; category++)
+        foreach (IReadOnlyList<ItemCategory> inventorySet in s_inventorySets)
         {
-          HashSet<ItemCategory> currentCategories = new HashSet<ItemCategory>(new[] { (ItemCategory)category });
-          switch (category)
-          {
-            case 6:
-              currentCategories = new HashSet<ItemCategory>(new[] { ItemCategory.Potion, ItemCategory.Food });
-              break;
-            case 8:
-              currentCategories = new HashSet<ItemCategory>(new[] { ItemCategory.Materials, ItemCategory.Ingredients, ItemCategory.Seed });
-              break;
-          }
-
-          List<InventoryItem> categoryItems = Items.Where(item => currentCategories.Contains(item.ItemId.GetCategory()))
-            .OrderBy(item => item.Index).ThenBy(item => item.ItemId.ToString()).ToList();
-
-          saveWriter.Write(categoryItems.Count());
-          
-          if (categoryItems.Any())
-          {
-            int currentItemIndex = 0;
-            foreach (InventoryItem currentItem in categoryItems)
-            {
-              saveWriter.WriteItemId(currentItem.ItemId);
-              saveWriter.Write(currentItem.Quantity);
-              saveWriter.Write(currentItemIndex);
-              //shards can't be eaten, so never write the flag that shows the eaten icon in game
-              saveWriter.Write(currentItem.ItemId.GetCategory() >= ItemCategory.ConjureShards
-                ? InventoryFlagBytes.WithoutEatenFlag(currentItem.FlagBytes)
-                : currentItem.FlagBytes);
-
-              currentItemIndex++;
-            }
-          }
-
-          if (category == 6)
-          {
-            category++;
-          }
-          else if (category == 8)
-          {
-            category += 2;
-          }
+          WriteItems(saveWriter, Items.Where(item => inventorySet.Contains(item.ItemId.GetCategory())));
         }
 
         saveWriter.Write(_magicByte1);
 
-        //skill shards
-        {
-          List<InventoryItem> skillShards = Items.Where(item => item.ItemId.GetCategory() == ItemCategory.SkillShards)
-            .OrderBy(item => item.Index).ThenBy(item => item.ItemId.ToString()).ToList();
-          saveWriter.Write(skillShards.Count);
-          for (int s = 0; s < skillShards.Count; s++)
-          {
-            InventoryItem skillShard = skillShards[s];
-            saveWriter.WriteItemId(skillShard.ItemId);
-            saveWriter.Write(skillShard.Quantity);
-            saveWriter.Write(s);
-            //the rank and grade values are only stored in ShardPossession
-            //earlier versions wrote the rank over the eaten flag, so clear it to repair those saves
-            saveWriter.Write(InventoryFlagBytes.WithoutEatenFlag(skillShard.FlagBytes));
-          }
-        }
+        WriteItems(saveWriter, Items.Where(item => item.ItemId.GetCategory() == ItemCategory.SkillShards));
 
         saveWriter.Write(_magicByte2);
 
-        //set length
-        int inventoryDataLength = (int)(saveWriter.CurrentPosition - inventoryDataCountOffset);
-        saveWriter.SetPosition(inventoryDataLengthOffset);
-        saveWriter.Write(inventoryDataLength);
-        saveWriter.SetPosition(inventoryDataCountOffset);
-        saveWriter.Write(inventoryDataLength - 4);//count doesn't include it's own bytes
+        saveWriter.PatchByteArrayLength(inventoryDataLengthOffset, inventoryDataCountOffset);
 
         return saveWriter.ToArray();
+      }
+    }
+
+    private static InventoryItem ReadItem(SaveReader saveReader, ItemId itemId)
+    {
+      return new InventoryItem
+      {
+        ItemId = itemId,
+        Quantity = saveReader.ReadInt32(),
+        Index = saveReader.ReadInt32(),
+        FlagBytes = InventoryFlagBytes.Copy(saveReader.ReadBytes(InventoryFlagBytes.Size))
+      };
+    }
+
+    private static void WriteItems(SaveWriter saveWriter, IEnumerable<InventoryItem> items)
+    {
+      List<InventoryItem> orderedItems = items.ToSaveOrder();
+      saveWriter.Write(orderedItems.Count);
+      for (int i = 0; i < orderedItems.Count; i++)
+      {
+        InventoryItem item = orderedItems[i];
+        saveWriter.WriteItemId(item.ItemId);
+        saveWriter.Write(item.Quantity);
+        saveWriter.Write(i);
+        //shards can't be eaten, so never write the flag that shows the eaten icon in game
+        //earlier versions wrote the rank of skill shards over it, so this also repairs those saves
+        saveWriter.Write(item.ItemId.GetCategory() >= ItemCategory.ConjureShards
+          ? InventoryFlagBytes.WithoutEatenFlag(item.FlagBytes)
+          : item.FlagBytes);
       }
     }
   }

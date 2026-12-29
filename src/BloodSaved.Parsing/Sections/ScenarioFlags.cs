@@ -13,18 +13,7 @@ namespace BloodSaved.Parsing.Sections
     {
       ScenarioFlags scenarioFlags = new ScenarioFlags();
       using SaveReader saveReader = new SaveReader(saveSection.Data);
-      saveReader.ReadArrayProperty(SaveConstants.ScenarioFlags, out string arrayType, out _, out int count);
-      if (!string.Equals(arrayType, SaveConstants.BoolProperty, StringComparison.Ordinal))
-      {
-        throw new InvalidDataException($"ScenarioFlags array type of '{arrayType}' is not correct, expected BoolProperty.");
-      }
-
-      scenarioFlags.Flags = new bool[count];
-      for (int i = 0; i < count; i++)
-      {
-        scenarioFlags.Flags[i] = saveReader.ReadByte() != 0;
-      }
-
+      scenarioFlags.Flags = saveReader.ReadBoolArrayProperty(SaveConstants.ScenarioFlags);
       return scenarioFlags;
     }
 
@@ -49,32 +38,15 @@ namespace BloodSaved.Parsing.Sections
       EnsureFlagCount();
 
       using SaveWriter saveWriter = new SaveWriter();
-      saveWriter.WriteArrayProperty(SaveConstants.ScenarioFlags, SaveConstants.BoolProperty, out long lengthOffset, out _, count: Flags.Length);
-      long payloadStart = saveWriter.CurrentPosition - 4;
-
-      foreach (bool flag in Flags)
-      {
-        saveWriter.Write(flag ? (byte)1 : (byte)0);
-      }
-
-      long resumePosition = saveWriter.CurrentPosition;
-      saveWriter.SetPosition(lengthOffset);
-      saveWriter.Write((int)(resumePosition - payloadStart));
-      saveWriter.SetPosition(resumePosition);
-
+      saveWriter.WriteBoolArrayProperty(SaveConstants.ScenarioFlags, Flags);
       return saveWriter.ToArray();
     }
 
     private void EnsureFlagCount()
     {
-      if (Flags.Length == ScenarioFlagCount)
-      {
-        return;
-      }
-
-      bool[] values = new bool[ScenarioFlagCount];
-      Array.Copy(Flags, values, Math.Min(Flags.Length, values.Length));
-      Flags = values;
+      bool[] flags = Flags;
+      Array.Resize(ref flags, ScenarioFlagCount);
+      Flags = flags;
     }
   }
 

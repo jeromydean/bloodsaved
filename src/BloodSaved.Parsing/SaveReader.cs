@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using BloodSaved.Parsing.Enums;
 using BloodSaved.Parsing.Extensions;
 using BloodSaved.Parsing.Models;
 
@@ -76,9 +77,87 @@ namespace BloodSaved.Parsing
       return ReadBytes((int)(currentOffset - Checkpoint));
     }
 
+    /// <summary>
+    /// Sets the checkpoint and looks at the next property without reading past it. Returns false at the
+    /// "None" that ends a property list, which is then already read.
+    /// </summary>
+    public bool TryPeekProperty(out string name, out string type)
+    {
+      SetCheckpoint();
+      name = ReadLengthPrefixedString();
+      if (string.Equals(name, SaveConstants.None, StringComparison.Ordinal))
+      {
+        type = string.Empty;
+        return false;
+      }
+
+      type = ReadLengthPrefixedString();
+      Reset();
+      return true;
+    }
+
+    /// <summary>Returns everything read since the checkpoint, so it can be written back unchanged.</summary>
+    public SaveSection CloneSectionFromCheckpoint(string name, string type)
+    {
+      return new SaveSection
+      {
+        Name = name,
+        Type = type,
+        StartOffset = Checkpoint,
+        EndOffset = CurrentPosition,
+        Data = CloneFromCheckpoint()
+      };
+    }
+
     public void Skip(int count)
     {
       BaseStream.Position += count;
+    }
+
+    public void SkipArrayProperty(string propertyName)
+    {
+      ReadArrayProperty(propertyName, out _, out int length, out _);
+      Skip(length - 4);//the length includes 4 bytes for the count
+    }
+
+    public void SkipMapProperty(string propertyName)
+    {
+      ReadMapProperty(propertyName, out _, out _, out int length, out _);
+      Skip(length - 8);//the length includes 4 null pad bytes and 4 bytes for the count
+    }
+
+    public void SkipStructProperty(string propertyName)
+    {
+      ReadStructProperty(propertyName, out _, out int length, out _);
+      Skip(length);
+    }
+
+    /// <summary>
+    /// Skips a property that QuestData, GraveManager or EventListenerManager doesn't parse. These sections lose
+    /// skipped data when they are written again, so types not listed here are rejected.
+    /// </summary>
+    public void SkipProperty(string propertyName, string type, string sectionName)
+    {
+      switch (type)
+      {
+        case SaveConstants.ArrayProperty:
+          SkipArrayProperty(propertyName);
+          break;
+        case SaveConstants.StructProperty:
+          SkipStructProperty(propertyName);
+          break;
+        case SaveConstants.BoolProperty:
+          ReadBoolProperty(propertyName);
+          break;
+        case SaveConstants.NameProperty:
+          ReadNameProperty(propertyName);
+          break;
+        case SaveConstants.IntProperty:
+          ReadIntProperty(propertyName);
+          break;
+        default:
+          throw new InvalidDataException($"Unknown {sectionName} property type '{type}'.");
+      }
     }
 
     public string ReadNullTerminatedString()
@@ -116,6 +195,19 @@ namespace BloodSaved.Parsing
         : Encoding.UTF8.GetString(ReadBytes(stringLength)).TrimEnd('\0');
 
       return value;
+    }
+
+    /// <summary>Reads an item id and checks that it belongs to the category the save stores it under.</summary>
+    public ItemId ReadItemId(ItemCategory expectedCategory)
+    {
+      ItemId itemId = ReadLengthPrefixedString().ToItemId();
+      ItemCategory itemIdCategory = itemId.GetCategory();
+      if (itemIdCategory != expectedCategory)
+      {
+        throw new InvalidDataException($"Item category ('{itemIdCategory}') does not match the inventory set category ('{expectedCategory}').");
+      }
+
+      return itemId;
     }
 
     public Guid ReadGuid()
@@ -246,6 +338,59 @@ namespace BloodSaved.Parsing
       count = ReadInt32();
     }
 
+    /// <summary>Reads the start of an array property and checks its element type.</summary>
+    public void ReadTypedArrayProperty(string propertyName,
+      string expectedArrayType,
+      out int length,
+      out int count)
+    {
+      ReadArrayProperty(propertyName, out string arrayType, out length, out count);
+      if (!string.Equals(arrayType, expectedArrayType, StringComparison.Ordinal))
+      {
+        throw new InvalidDataException($"{propertyName} array type of '{arrayType}' is not correct, expected {expectedArrayType}.");
+      }
+    }
+
+    public List<string> ReadNameArrayProperty(string propertyName)
+    {
+      ReadTypedArrayProperty(propertyName, SaveConstants.NameProperty, out int length, out int count);
+      long arrayEnd = CurrentPosition - 4 + length;
+
+      List<string> values = [];
+      for (int i = 0; i < count; i++)
+      {
+        values.Add(ReadLengthPrefixedString());
+      }
+
+      BaseStream.Position = arrayEnd;
+      return values;
+    }
+
+    public bool[] ReadBoolArrayProperty(string propertyName)
+    {
+      ReadTypedArrayProperty(propertyName, SaveConstants.BoolProperty, out _, out int count);
+
+      bool[] values = new bool[count];
+      for (int i = 0; i < count; i++)
+      {
+        values[i] = ReadByte() != 0;
+      }
+
+      return values;
+    }
+
+    /// <summary>Reads array elements only; the start of the array property must already be read.</summary>
+    public int[] ReadInt32Values(int count)
+    {
+      int[] values = new int[count];
+      for (int i = 0; i < count; i++)
+      {
+        values[i] = ReadInt32();
+      }
+
+      return values;
+    }
+
     public byte[] ReadByteProperty(string propertyName)
     {
       VerifyAndReadLengthPrefixedString(propertyName);
@@ -267,16 +412,38 @@ namespace BloodSaved.Parsing
 
     public void VerifyAndReadLengthPrefixedString(string expectedValue)
     {
-      int stringLength = ReadInt32();
-      bool isUnicode = stringLength < 0;
-      stringLength = isUnicode ? (-1 * stringLength) * 2 : stringLength;
-      string actualValue = isUnicode
-        ? Encoding.Unicode.GetString(ReadBytes(stringLength)).TrimEnd('\0')
-        : Encoding.UTF8.GetString(ReadBytes(stringLength)).TrimEnd('\0');
-
+      string actualValue = ReadLengthPrefixedString();
       if (!string.Equals(expectedValue, actualValue))
       {
         throw new InvalidDataException($"Expected '{expectedValue}' but read '{actualValue}'.");
+      }
+    }
+
+    public void VerifyEndOfElement(string elementName)
+    {
+      if (!EndOfStream)
+      {
+        throw new InvalidDataException($"Expected end of '{elementName}' element.");
+      }
+    }
+
+    /// <summary>Checks the length stored for an array, which covers everything from its count to the current position.</summary>
+    public void VerifyArrayLength(string sectionName, long countOffset, int length)
+    {
+      int actualLength = (int)(CurrentPosition - countOffset);
+      if (actualLength != length)
+      {
+        throw new InvalidDataException($"{sectionName} section has invalid length specified, specifed={length}, actual={actualLength}.");
+      }
+    }
+
+    /// <summary>Checks the length and count stored for a byte array. The count doesn't include its own 4 bytes.</summary>
+    public void VerifyByteArrayLength(string sectionName, long countOffset, int length, int count)
+    {
+      VerifyArrayLength(sectionName, countOffset, length);
+      if (length - 4 != count)
+      {
+        throw new InvalidDataException($"{sectionName} section has invalid count specified, specifed={count}, actual={(length - 4)}.");
       }
     }
 

@@ -73,19 +73,10 @@ namespace BloodSaved.Parsing.Sections
 
         while (true)
         {
-          saveReader.SetCheckpoint();
-
-          string name = saveReader.ReadLengthPrefixedString();
-
-
-          if (string.Equals(name, SaveConstants.None))
+          if (!saveReader.TryPeekProperty(out string name, out string type))
           {
             break;
           }
-
-          string type = saveReader.ReadLengthPrefixedString();
-
-          saveReader.Reset();
 
           if (string.Equals(name, "EPBGameLevel"))
           {
@@ -132,32 +123,20 @@ namespace BloodSaved.Parsing.Sections
                 saveReader.ReadEnumProperty(name, out string enumType, out string enumValue);
                 break;
               case SaveConstants.ArrayProperty:
-                saveReader.ReadArrayProperty(name, out _, out int arrayPropertyLength, out _);
-                saveReader.Skip(arrayPropertyLength - 4);//the length includes 4 bytes for the count 
+                saveReader.SkipArrayProperty(name);
                 break;
               case SaveConstants.StructProperty:
-                saveReader.ReadStructProperty(name, out _, out int structPropertyLength, out _);
-                saveReader.Skip(structPropertyLength);
+                saveReader.SkipStructProperty(name);
                 break;
               default:
                 throw new NotImplementedException();
             }
           }
 
-          info._saveSections.Add(new SaveSection
-          {
-            Name = name,
-            Type = type,
-            StartOffset = saveReader.Checkpoint,
-            EndOffset = saveReader.CurrentPosition,
-            Data = saveReader.CloneFromCheckpoint()
-          });
+          info._saveSections.Add(saveReader.CloneSectionFromCheckpoint(name, type));
         }
 
-        if (!saveReader.EndOfStream)
-        {
-          throw new InvalidDataException($"Expected end of 'Info' element.");
-        }
+        saveReader.VerifyEndOfElement(SaveConstants.Info);
       }
 
       return info;
@@ -180,7 +159,7 @@ namespace BloodSaved.Parsing.Sections
       using (SaveWriter saveWriter = new SaveWriter())
       {
         saveWriter.WriteStructProperty("Info", "PBSaveGameDataInfo", Guid.Empty, out long infoLengthOffset);
-        saveWriter.SetCheckpoint();
+        long infoContentOffset = saveWriter.CurrentPosition;
 
         foreach (SaveSection section in _saveSections)
         {
@@ -207,9 +186,7 @@ namespace BloodSaved.Parsing.Sections
 
         saveWriter.WriteLengthPrefixedString(SaveConstants.None);
 
-        int infoDataLength = (int)(saveWriter.CurrentPosition - saveWriter.Checkpoint);
-        saveWriter.SetPosition(infoLengthOffset);
-        saveWriter.Write(infoDataLength);
+        saveWriter.PatchStructLength(infoLengthOffset, infoContentOffset);
 
         return saveWriter.ToArray();
       }

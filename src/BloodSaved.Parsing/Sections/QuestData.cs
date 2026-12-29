@@ -79,25 +79,15 @@ namespace BloodSaved.Parsing.Sections
     {
       QuestData questData = new QuestData();
       using SaveReader saveReader = new SaveReader(saveSection.Data);
-      saveReader.ReadArrayProperty(SaveConstants.QuestData, out string arrayType, out int questDataLength, out _);
-      if (!string.Equals(arrayType, SaveConstants.ByteProperty, StringComparison.Ordinal))
-      {
-        throw new InvalidDataException($"QuestData array type of '{arrayType}' is not correct, expected ByteProperty.");
-      }
-
+      saveReader.ReadTypedArrayProperty(SaveConstants.QuestData, SaveConstants.ByteProperty, out int questDataLength, out _);
       long questDataEnd = saveReader.CurrentPosition - 4 + questDataLength;
       while (saveReader.CurrentPosition < questDataEnd)
       {
-        saveReader.SetCheckpoint();
-        string name = saveReader.ReadLengthPrefixedString();
-        if (string.Equals(name, SaveConstants.None, StringComparison.Ordinal))
+        if (!saveReader.TryPeekProperty(out string name, out string type))
         {
           saveReader.VerifyNullPadBytes(4);
           break;
         }
-
-        string type = saveReader.ReadLengthPrefixedString();
-        saveReader.Reset();
 
         if (string.Equals(name, AcceptedPropertyName, StringComparison.Ordinal)
           && string.Equals(type, SaveConstants.ArrayProperty, StringComparison.Ordinal))
@@ -107,7 +97,7 @@ namespace BloodSaved.Parsing.Sections
         else if (string.Equals(name, DonePropertyName, StringComparison.Ordinal)
           && string.Equals(type, SaveConstants.ArrayProperty, StringComparison.Ordinal))
         {
-          questData.Done.AddRange(ReadNameArrayProperty(saveReader, DonePropertyName));
+          questData.Done.AddRange(saveReader.ReadNameArrayProperty(DonePropertyName));
         }
         else
         {
@@ -143,12 +133,12 @@ namespace BloodSaved.Parsing.Sections
         WriteAcceptedArray(saveWriter);
       }
 
-      WriteNameArrayProperty(saveWriter, DonePropertyName, Done);
+      saveWriter.WriteNameArrayProperty(DonePropertyName, Done);
 
       saveWriter.WriteLengthPrefixedString(SaveConstants.None);
       saveWriter.Write(0);
 
-      PatchByteArrayLength(saveWriter, questDataLengthOffset, questDataCountOffset);
+      saveWriter.PatchByteArrayLength(questDataLengthOffset, questDataCountOffset);
       return saveWriter.ToArray();
     }
 
@@ -163,10 +153,7 @@ namespace BloodSaved.Parsing.Sections
 
       for (int i = 0; i < count; i++)
       {
-        saveReader.SetCheckpoint();
-        string nextName = saveReader.ReadLengthPrefixedString();
-        saveReader.Reset();
-        if (!string.Equals(nextName, AcceptedPropertyName, StringComparison.Ordinal))
+        if (!string.Equals(saveReader.PeekLengthPrefixedString(), AcceptedPropertyName, StringComparison.Ordinal))
         {
           break;
         }
@@ -181,15 +168,10 @@ namespace BloodSaved.Parsing.Sections
         AcceptedQuest quest = new AcceptedQuest();
         while (saveReader.CurrentPosition < structEnd)
         {
-          saveReader.SetCheckpoint();
-          string name = saveReader.ReadLengthPrefixedString();
-          if (string.Equals(name, SaveConstants.None, StringComparison.Ordinal))
+          if (!saveReader.TryPeekProperty(out string name, out string type))
           {
             break;
           }
-
-          string type = saveReader.ReadLengthPrefixedString();
-          saveReader.Reset();
 
           if (string.Equals(name, "QuestID", StringComparison.Ordinal)
             && string.Equals(type, SaveConstants.NameProperty, StringComparison.Ordinal))
@@ -214,7 +196,7 @@ namespace BloodSaved.Parsing.Sections
           else if (string.Equals(name, "EnemyLocations", StringComparison.Ordinal)
             && string.Equals(type, SaveConstants.ArrayProperty, StringComparison.Ordinal))
           {
-            quest.EnemyLocations.AddRange(ReadNameArrayProperty(saveReader, "EnemyLocations"));
+            quest.EnemyLocations.AddRange(saveReader.ReadNameArrayProperty("EnemyLocations"));
           }
           else
           {
@@ -242,95 +224,28 @@ namespace BloodSaved.Parsing.Sections
         saveWriter.WriteNameProperty("EnemyID01", quest.EnemyId01);
         saveWriter.WriteIntProperty("NowKilling", quest.NowKilling);
         saveWriter.WriteBoolProperty("isNew", quest.IsNew);
-        WriteNameArrayProperty(saveWriter, "EnemyLocations", quest.EnemyLocations);
+        saveWriter.WriteNameArrayProperty("EnemyLocations", quest.EnemyLocations);
         saveWriter.WriteLengthPrefixedString(SaveConstants.None);
 
-        long resumePosition = saveWriter.CurrentPosition;
-        saveWriter.SetPosition(structLengthOffset);
-        saveWriter.Write((int)(resumePosition - structStart));
-        saveWriter.SetPosition(resumePosition);
+        saveWriter.PatchStructLength(structLengthOffset, structStart);
       }
 
-      PatchArrayLengthOnly(saveWriter, lengthOffset, countOffset);
-    }
-
-    private static IReadOnlyList<string> ReadNameArrayProperty(SaveReader saveReader, string propertyName)
-    {
-      List<string> values = [];
-      saveReader.ReadArrayProperty(propertyName, out string arrayType, out int arrayLength, out int count);
-      if (!string.Equals(arrayType, SaveConstants.NameProperty, StringComparison.Ordinal))
-      {
-        throw new InvalidDataException($"{propertyName} array type of '{arrayType}' is not correct, expected NameProperty.");
-      }
-
-      long arrayEnd = saveReader.CurrentPosition - 4 + arrayLength;
-      for (int i = 0; i < count; i++)
-      {
-        values.Add(saveReader.ReadLengthPrefixedString());
-      }
-
-      saveReader.BaseStream.Position = arrayEnd;
-      return values;
-    }
-
-    private static void WriteNameArrayProperty(SaveWriter saveWriter, string propertyName, IReadOnlyCollection<string> values)
-    {
-      saveWriter.WriteArrayProperty(propertyName, SaveConstants.NameProperty, out long lengthOffset, out long countOffset, count: values.Count);
-      foreach (string value in values)
-      {
-        saveWriter.WriteLengthPrefixedString(value);
-      }
-
-      PatchArrayLengthOnly(saveWriter, lengthOffset, countOffset);
-    }
-
-    private static void PatchArrayLengthOnly(SaveWriter saveWriter, long lengthOffset, long countOffset)
-    {
-      long resumePosition = saveWriter.CurrentPosition;
-      saveWriter.SetPosition(lengthOffset);
-      saveWriter.Write((int)(resumePosition - countOffset));
-      saveWriter.SetPosition(resumePosition);
-    }
-
-    private static void PatchByteArrayLength(SaveWriter saveWriter, long lengthOffset, long countOffset)
-    {
-      int length = (int)(saveWriter.CurrentPosition - countOffset);
-      saveWriter.SetPosition(lengthOffset);
-      saveWriter.Write(length);
-      saveWriter.SetPosition(countOffset);
-      saveWriter.Write(length - 4);
+      saveWriter.PatchArrayLength(lengthOffset, countOffset);
     }
 
     private static void SkipProperty(SaveReader saveReader, string name, string type)
     {
       switch (type)
       {
-        case SaveConstants.StructProperty:
-          saveReader.ReadStructProperty(name, out _, out int structLength, out _);
-          saveReader.Skip(structLength);
-          break;
-        case SaveConstants.BoolProperty:
-          saveReader.ReadBoolProperty(name);
-          break;
-        case SaveConstants.NameProperty:
-          saveReader.ReadNameProperty(name);
-          break;
         case SaveConstants.FloatProperty:
           saveReader.ReadFloatProperty(name);
           break;
         case SaveConstants.MapProperty:
-          saveReader.ReadMapProperty(name, out _, out _, out int mapLength, out _);
-          saveReader.Skip(mapLength - 8);
-          break;
-        case SaveConstants.ArrayProperty:
-          saveReader.ReadArrayProperty(name, out _, out int arrayLength, out _);
-          saveReader.Skip(arrayLength - 4);
-          break;
-        case SaveConstants.IntProperty:
-          saveReader.ReadIntProperty(name);
+          saveReader.SkipMapProperty(name);
           break;
         default:
-          throw new InvalidDataException($"Unknown QuestData property type '{type}'.");
+          saveReader.SkipProperty(name, type, SaveConstants.QuestData);
+          break;
       }
     }
   }

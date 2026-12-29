@@ -28,11 +28,7 @@ namespace BloodSaved.Parsing.Sections
           throw new InvalidDataException($"Expected end of 'CompletedTutorials' section.");
         }
 
-        int completedTutorialsActualLength = (int)(saveReader.CurrentPosition - completedTutorialsCountOffset);
-        if (completedTutorialsActualLength != completedTutorialsLength)
-        {
-          throw new InvalidDataException($"CompletedTutorials section has invalid length specified, specifed={completedTutorialsLength}, actual={completedTutorialsActualLength}.");
-        }
+        saveReader.VerifyArrayLength(SaveConstants.CompletedTutorials, completedTutorialsCountOffset, completedTutorialsLength);
 
         if (completedTutorials.Tutorials.Count != completedTutorialsCount)
         {
@@ -46,21 +42,7 @@ namespace BloodSaved.Parsing.Sections
     {
       using (SaveWriter saveWriter = new SaveWriter())
       {
-        saveWriter.WriteArrayProperty(SaveConstants.CompletedTutorials, SaveConstants.NameProperty, out long completedTutorialsLengthOffset, out _, count: Tutorials.Count);
-        long startStructureStartOffset = saveWriter.CurrentPosition - 4;
-
-        foreach (string tutorial in Tutorials)
-        {
-          saveWriter.WriteLengthPrefixedString(tutorial);
-        }
-
-        //set length
-        int structurelength = (int)(saveWriter.CurrentPosition - startStructureStartOffset);
-        saveWriter.SetCheckpoint();
-        saveWriter.SetPosition(completedTutorialsLengthOffset);
-        saveWriter.Write(structurelength);
-        saveWriter.Reset();
-
+        saveWriter.WriteNameArrayProperty(SaveConstants.CompletedTutorials, Tutorials);
         return saveWriter.ToArray();
       }
     }
