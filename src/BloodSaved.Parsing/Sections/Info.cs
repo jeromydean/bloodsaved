@@ -1,4 +1,5 @@
-﻿using BloodSaved.Parsing.Enums;
+﻿using System.Text;
+using BloodSaved.Parsing.Enums;
 using BloodSaved.Parsing.Extensions;
 using BloodSaved.Parsing.Models;
 
@@ -187,6 +188,11 @@ namespace BloodSaved.Parsing.Sections
           {
             saveWriter.WriteIntProperty("TotalCoins", TotalCoins);
           }
+          else if (string.Equals(section.Name, "GameLevel", StringComparison.Ordinal)
+            && string.Equals(section.Type, SaveConstants.ByteProperty, StringComparison.Ordinal))
+          {
+            WriteGameLevelTag(saveWriter, section);
+          }
           else if (string.Equals(section.Name, "EPBGameLevel"))
           {
             saveWriter.WriteLengthPrefixedString("EPBGameLevel");
@@ -207,6 +213,20 @@ namespace BloodSaved.Parsing.Sections
 
         return saveWriter.ToArray();
       }
+    }
+
+    /// <summary>
+    /// Writes the start of the GameLevel property. Its value is the EPBGameLevel section that follows,
+    /// and the length stored here depends on which level that is.
+    /// </summary>
+    private void WriteGameLevelTag(SaveWriter saveWriter, SaveSection section)
+    {
+      //the section ends with the length (int32) and 4 more bytes
+      const int lengthOffsetFromEnd = 8;
+
+      saveWriter.Write(section.Data, 0, section.Data.Length - lengthOffsetFromEnd);
+      saveWriter.Write(sizeof(int) + Encoding.UTF8.GetByteCount(EPBGameLevel.GetDescription()) + 1);
+      saveWriter.Write(section.Data, section.Data.Length - sizeof(int), sizeof(int));
     }
   }
 }

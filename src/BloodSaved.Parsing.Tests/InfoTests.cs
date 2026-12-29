@@ -29,7 +29,6 @@ namespace BloodSaved.Parsing.Tests
       Assert.Equal(RawBytes.IntProperty("TotalCoins", 500), properties.Single(property => property.Name == "TotalCoins").Data);
     }
 
-    //only covers what this library reads back: the length stored on GameLevel is not updated yet (PARSE-5)
     [Theory]
     [InlineData(EPBGameLevel.Normal)]
     [InlineData(EPBGameLevel.Hard)]
@@ -44,6 +43,52 @@ namespace BloodSaved.Parsing.Tests
       Assert.Equal(gameLevel, reloaded.Info.EPBGameLevel);
       Assert.Equal(saveSlot.Info.TotalCoins, reloaded.Info.TotalCoins);
       Assert.Equal(saveSlot.Info.EPBGameModeType, reloaded.Info.EPBGameModeType);
+    }
+
+    /// <summary>The lengths are the ones the game wrote in the story fixtures.</summary>
+    [Theory]
+    [InlineData(EPBGameLevel.Normal, 25)]
+    [InlineData(EPBGameLevel.Hard, 23)]
+    [InlineData(EPBGameLevel.Nightmare, 28)]
+    public void ChangingGameLevelUpdatesItsLengthAndNothingElse(EPBGameLevel gameLevel, int expectedLength)
+    {
+      HashSet<EPBGameLevel> originalLevels = [];
+      foreach (object[] fixture in StoryFixtures.All)
+      {
+        SaveSlot saveSlot = SaveTestHelper.LoadStory((string)fixture[0]);
+        if (!originalLevels.Add(saveSlot.Info.EPBGameLevel))
+        {
+          continue;
+        }
+
+        List<RawProperty> before = RawSave.ParseStruct(SaveTestHelper.SaveToRaw(saveSlot).Get("Info"));
+        saveSlot.Info.EPBGameLevel = gameLevel;
+
+        List<RawProperty> after = RawSave.ParseStruct(SaveTestHelper.SaveToRaw(saveSlot).Get("Info"));
+
+        RawProperty property = after.Single(other => other.Name == "GameLevel");
+        Assert.Equal(expectedLength, property.Value.Length);
+        Assert.Equal(RawBytes.String($"EPBGameLevel::{gameLevel}"), property.Value);
+        Assert.Equal(
+          before.Where(other => other.Name != "GameLevel").Select(other => Convert.ToHexString(other.Data)),
+          after.Where(other => other.Name != "GameLevel").Select(other => Convert.ToHexString(other.Data)));
+      }
+
+      Assert.Equal(Enum.GetValues<EPBGameLevel>(), originalLevels.Order());
+    }
+
+    [Fact]
+    public void SavingRepairsAWrongGameLevelLengthLeftByEarlierVersions()
+    {
+      RawSave original = RawSave.Load(TestSavePaths.StorySaves.DenOfBehemoths);
+      byte[] expected = original.Get("Info").Data;
+      byte[] damaged = [.. expected];
+      byte[] nameAndType = [.. RawBytes.String("GameLevel"), .. RawBytes.String("ByteProperty")];
+      int lengthOffset = damaged.AsSpan().IndexOf(nameAndType) + nameAndType.Length;
+      Assert.Equal(25, damaged[lengthOffset]);
+      damaged[lengthOffset] = 23;
+
+      Assert.Equal(expected, Info.Deserialize(new SaveSection { Data = damaged }).Serialize());
     }
 
     [Fact]
