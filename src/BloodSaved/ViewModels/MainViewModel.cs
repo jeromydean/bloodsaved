@@ -352,25 +352,25 @@ namespace BloodSaved.ViewModels
       ];
       RecordFields =
       [
-        new(nameof(TotalKillCount), "Kills", () => TotalKillCount, v => TotalKillCount = (int)v),
+        new(nameof(TotalKillCount), "Demons Slain", () => TotalKillCount, v => TotalKillCount = (int)v),
         new(nameof(TotalRoomInCount), "Room entries", () => TotalRoomInCount, v => TotalRoomInCount = (int)v),
-        new(nameof(TotalSalesGold), "Sales gold", () => TotalSalesGold, v => TotalSalesGold = (int)v),
-        new(nameof(QuestClearCount), "Quests cleared", () => QuestClearCount, v => QuestClearCount = (int)v),
-        new(nameof(AlchemyCraftCount), "Alchemy crafts", () => AlchemyCraftCount, v => AlchemyCraftCount = (int)v),
-        new(nameof(AlchemyDismantleCount), "Items disassembled", () => AlchemyDismantleCount, v => AlchemyDismantleCount = (int)v),
-        new(nameof(OpenTreasureBoxCount), "Treasure boxes", () => OpenTreasureBoxCount, v => OpenTreasureBoxCount = (int)v),
-        new(nameof(DestroyedCandleCount), "Candles destroyed", () => DestroyedCandleCount, v => DestroyedCandleCount = (int)v),
+        new(nameof(TotalSalesGold), "Total Sales Earnings", () => TotalSalesGold, v => TotalSalesGold = (int)v),
+        new(nameof(QuestClearCount), "Quests Completed", () => QuestClearCount, v => QuestClearCount = (int)v),
+        new(nameof(AlchemyCraftCount), "Transmutations", () => AlchemyCraftCount, v => AlchemyCraftCount = (int)v),
+        new(nameof(AlchemyDismantleCount), "Disassembled", () => AlchemyDismantleCount, v => AlchemyDismantleCount = (int)v),
+        new(nameof(OpenTreasureBoxCount), "Treasure Chests Opened", () => OpenTreasureBoxCount, v => OpenTreasureBoxCount = (int)v),
+        new(nameof(DestroyedCandleCount), "Candleholders Broken", () => DestroyedCandleCount, v => DestroyedCandleCount = (int)v),
         new(nameof(TotalBrokenWall), "Walls broken", () => TotalBrokenWall, v => TotalBrokenWall = (int)v),
         new(nameof(TotalOdChairAction), "OD chair actions", () => TotalOdChairAction, v => TotalOdChairAction = (int)v),
         new(nameof(TotalHairStyleChange), "Hairstyle Changes", () => TotalHairStyleChange, v => TotalHairStyleChange = (int)v, maximum: () => Math.Max(MaxRareActionCount, TotalHairStyleChange)),
         new(nameof(TotalListenFairySong), "Fairy Songs", () => TotalListenFairySong, v => TotalListenFairySong = (int)v, maximum: () => Math.Max(MaxRareActionCount, TotalListenFairySong)),
-        new(nameof(BorrowBooksCount), "Books borrowed", () => BorrowBooksCount, v => BorrowBooksCount = (int)v),
-        new(nameof(CookedDishesType), "Dish types cooked", () => CookedDishesType, v => CookedDishesType = (int)v),
-        new(nameof(UniqueFamiliarsSummonedCount), "Unique familiars", () => UniqueFamiliarsSummonedCount, v => UniqueFamiliarsSummonedCount = (int)v, maximum: () => MaxUniqueFamiliars),
-        new(nameof(ContinuousJumpKickCount), "Jump kick streak", () => ContinuousJumpKickCount, v => ContinuousJumpKickCount = (int)v),
-        new(nameof(TotalMoveDistance), "Distance moved", () => TotalMoveDistance, v => TotalMoveDistance = v, decimals: 2),
-        new(nameof(TotalBackStepMoveDistance), "Back step distance", () => TotalBackStepMoveDistance, v => TotalBackStepMoveDistance = v, decimals: 2),
-        new(nameof(BloodSteeleAmount), "Blood stele amount", () => BloodSteeleAmount, v => BloodSteeleAmount = v, decimals: 2)
+        new(nameof(BorrowBooksCount), "Book Checkouts", () => BorrowBooksCount, v => BorrowBooksCount = (int)v),
+        new(nameof(CookedDishesType), "Unique Recipes Prepared", () => CookedDishesType, v => CookedDishesType = (int)v),
+        new(nameof(UniqueFamiliarsSummonedCount), "Unique Familiars Summoned", () => UniqueFamiliarsSummonedCount, v => UniqueFamiliarsSummonedCount = (int)v, maximum: () => MaxUniqueFamiliars),
+        new(nameof(ContinuousJumpKickCount), "Longest Jump Kick Streak", () => ContinuousJumpKickCount, v => ContinuousJumpKickCount = (int)v),
+        new(nameof(TotalMoveDistance), "Distance Traveled", () => TotalMoveDistance, v => TotalMoveDistance = v, decimals: 2),
+        new(nameof(TotalBackStepMoveDistance), "Backstep Distance Traveled", () => TotalBackStepMoveDistance, v => TotalBackStepMoveDistance = v, decimals: 2),
+        new(nameof(BloodSteeleAmount), "Blood Volume Absorbed", () => BloodSteeleAmount, v => BloodSteeleAmount = v, decimals: 2)
       ];
     }
 
