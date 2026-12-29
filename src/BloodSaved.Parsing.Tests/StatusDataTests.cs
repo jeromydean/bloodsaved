@@ -35,6 +35,21 @@ namespace BloodSaved.Parsing.Tests
       Assert.Equal(original.Info.TotalCoins, reloaded.Info.TotalCoins);
     }
 
+    [Theory]
+    [MemberData(nameof(StoryFixtures.Representative), MemberType = typeof(StoryFixtures))]
+    public void ExperiencePersistsThroughSave(string sha256Hex)
+    {
+      SaveSlot saveSlot = SaveTestHelper.LoadStory(sha256Hex);
+      saveSlot.StatusData.TotalExperience = 777;
+      saveSlot.StatusData.FamiliarTotalExperience[Enums.ItemId.FamiliaCarabos] = 888;
+
+      SaveSlot reloaded = SaveTestHelper.Reload(saveSlot);
+
+      Assert.Equal(777, reloaded.StatusData.TotalExperience);
+      Assert.Equal(saveSlot.StatusData.FamiliarTotalExperience, reloaded.StatusData.FamiliarTotalExperience);
+      Assert.Equal(saveSlot.StatusData.AdditionalMaxHP, reloaded.StatusData.AdditionalMaxHP);
+    }
+
     [Fact]
     public void AddingMissingAdditionalMaxValuesMatchesGameLayout()
     {
