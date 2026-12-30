@@ -33,9 +33,9 @@ https://github.com/jeromydean/bloodsaved/releases
 
 ## 🎮 Usage
 
-1. Open a **story** save file (`Story_Slot*.sav`). System saves and classic-mode variants are not supported.
+1. Open a **story** save file (`Story_Slot*.sav`). System saves and classic-mode variants are not supported. If a save won't load, use **Copy details** to copy the full error for a bug report.
 2. Edit values on the **Stats**, **Inventory** and **Shards** (or **Abilities** for Bloodless), **Techniques**, **Quests**, **Demons**, or **Map** pages, listed in the sidebar. The sidebar also counts your unsaved changes.
-3. Use **Save** in the sidebar to write changes back to the same file, or **Save as** to choose a new file name and save an encrypted or decrypted copy. **Revert** undoes everything since the last save.
+3. Use **Save** in the sidebar to write changes back to the same file, or **Save as** to choose a new file name and save an encrypted or decrypted copy. **Revert** undoes everything since the last save. A notification confirms each save, and an error stays on screen until you dismiss it.
 
 ### 💾 Save file locations (PC)
 

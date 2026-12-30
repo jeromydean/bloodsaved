@@ -81,6 +81,12 @@
             TextWrapping="Wrap"
             Text="{Binding LoadErrorText}" />
         </ScrollViewer>
+        <Button
+          Classes="pane"
+          Content="Copy details"
+          ToolTip.Tip="Copy the full error for a bug report"
+          IsVisible="{Binding LoadErrorText, Converter={StaticResource StringIsNotNullOrEmptyToBooleanConverter}}"
+          Command="{Binding CopyLoadErrorCommand}" />
         <StackPanel Orientation="Horizontal" Spacing="12">
           <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding AppVersion}" />
           <HyperlinkButton Classes="release" Content="Releases on GitHub" NavigateUri="https://github.com/jeromydean/bloodsaved/releases" />

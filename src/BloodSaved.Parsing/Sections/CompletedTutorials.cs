@@ -13,7 +13,7 @@ namespace BloodSaved.Parsing.Sections
     public static CompletedTutorials Deserialize(SaveSection saveSection)
     {
       CompletedTutorials completedTutorials = new CompletedTutorials();
-      using (SaveReader saveReader = new SaveReader(saveSection.Data))
+      using (SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset))
       {
         saveReader.ReadArrayProperty(SaveConstants.CompletedTutorials, out _, out int completedTutorialsLength, out int completedTutorialsCount);
         long completedTutorialsCountOffset = saveReader.CurrentPosition - 4;
@@ -25,14 +25,14 @@ namespace BloodSaved.Parsing.Sections
 
         if (!saveReader.EndOfStream)
         {
-          throw new InvalidDataException($"Expected end of 'CompletedTutorials' section.");
+          throw saveReader.Unexpected($"Expected end of 'CompletedTutorials' section.");
         }
 
         saveReader.VerifyArrayLength(SaveConstants.CompletedTutorials, completedTutorialsCountOffset, completedTutorialsLength);
 
         if (completedTutorials.Tutorials.Count != completedTutorialsCount)
         {
-          throw new InvalidDataException($"CompletedTutorials section has invalid count specified, specifed={completedTutorialsCount}, actual={completedTutorials.Tutorials.Count}.");
+          throw saveReader.Unexpected($"CompletedTutorials section has invalid count specified, specifed={completedTutorialsCount}, actual={completedTutorials.Tutorials.Count}.");
         }
       }
       return completedTutorials;

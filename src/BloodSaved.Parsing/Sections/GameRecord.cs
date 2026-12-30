@@ -104,7 +104,7 @@ namespace BloodSaved.Parsing.Sections
     public static GameRecord Deserialize(SaveSection saveSection)
     {
       GameRecord gameRecord = new GameRecord();
-      using SaveReader saveReader = new SaveReader(saveSection.Data);
+      using SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset);
       saveReader.ReadArrayProperty(SaveConstants.GameRecord, out _, out _, out _);
 
       while (true)
@@ -155,7 +155,8 @@ namespace BloodSaved.Parsing.Sections
               saveReader.SkipStructProperty(name);
               break;
             default:
-              throw new NotImplementedException($"Unhandled GameRecord property '{name}' ({type}).");
+              throw saveReader.UnexpectedPropertyType(SaveConstants.GameRecord, name, type,
+                SaveConstants.IntProperty, SaveConstants.FloatProperty, SaveConstants.BoolProperty, SaveConstants.NameProperty, SaveConstants.ArrayProperty, SaveConstants.MapProperty, SaveConstants.StructProperty);
           }
         }
 

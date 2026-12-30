@@ -27,6 +27,8 @@ namespace BloodSaved.ViewModels
   public partial class MainViewModel : ViewModelBase
   {
     private readonly IFilePickerService _filePickerService;
+    private readonly INotificationService _notificationService;
+    private readonly IClipboardService _clipboardService;
 
     private const double DefaultMapScale = 1d;
     private const double MinMapScale = .25d;
@@ -60,6 +62,9 @@ namespace BloodSaved.ViewModels
 
     [ObservableProperty]
     private string? _loadErrorText;
+
+    /// <summary>Everything a bug report needs about the load error, including the stack trace.</summary>
+    private string? _loadErrorDetails;
 
     [ObservableProperty]
     private SKPicture? _map;
@@ -280,6 +285,7 @@ namespace BloodSaved.ViewModels
 
     public ICommand OpenedCommand { get; private set; }
     public ICommand OpenCommand { get; private set; }
+    public ICommand CopyLoadErrorCommand { get; private set; }
     public ICommand CloseCommand { get; private set; }
     public ICommand SaveCommand { get; private set; }
     public ICommand SaveAsCommand { get; private set; }
@@ -309,12 +315,15 @@ namespace BloodSaved.ViewModels
     public ObservableCollection<QuestModel> Quests { get; private set; }
     public ObservableCollection<DemonModel> Demons { get; private set; }
 
-    public MainViewModel(IFilePickerService filePickerService)
+    public MainViewModel(IFilePickerService filePickerService, INotificationService notificationService, IClipboardService clipboardService)
     {
       _filePickerService = filePickerService;
+      _notificationService = notificationService;
+      _clipboardService = clipboardService;
 
       OpenedCommand = new AsyncRelayCommand(Initialize);
       OpenCommand = new AsyncRelayCommand(OpenFilePicker);
+      CopyLoadErrorCommand = new AsyncRelayCommand(CopyLoadErrorAsync);
       CloseCommand = new RelayCommand(CloseSaveSlot);
       SaveCommand = new RelayCommand(SaveSaveSlot);
       SaveAsCommand = new AsyncRelayCommand<bool>(SaveAs);
@@ -543,6 +552,7 @@ namespace BloodSaved.ViewModels
     {
       if (_loadedSaveSlotPath != null)
       {
+        _notificationService.Clear();
         LoadSaveGame(_loadedSaveSlotPath);
       }
     }
@@ -606,6 +616,7 @@ namespace BloodSaved.ViewModels
       {
         IsSaveSlotLoaded = false;
         LoadErrorText = null;
+        _loadErrorDetails = null;
         _saveSlot = SaveSlot.Load(path);
 
         CharacterName = _saveSlot.Info.PlayerType == EPBGameModePlayer.ChildofLight
@@ -713,8 +724,30 @@ namespace BloodSaved.ViewModels
       }
       catch(Exception ex)
       {
-        LoadErrorText = $"There was an error loading the save.  Verify you are loading a normal story save and not the system slot or classic game variants.{Environment.NewLine}{ex}";
+        string fileName = Path.GetFileName(path);
+        LoadErrorText = $"{fileName} couldn't be loaded. Check that it is a story save (Story_Slot*.sav), not a system or classic mode save.{Environment.NewLine}{Environment.NewLine}{ex.Message}";
+        _loadErrorDetails = $"BloodSaved {AppVersion}{Environment.NewLine}File: {fileName}{Environment.NewLine}{ex}";
       }
+    }
+
+    private async Task CopyLoadErrorAsync()
+    {
+      if (_loadErrorDetails == null)
+      {
+        return;
+      }
+
+      try
+      {
+        await _clipboardService.SetTextAsync(_loadErrorDetails);
+      }
+      catch (Exception ex)
+      {
+        _notificationService.ShowError("Copy failed", ex.Message);
+        return;
+      }
+
+      _notificationService.ShowSuccess("Details copied", "Paste them into a bug report.");
     }
 
     public async Task OpenFilePicker()
@@ -951,10 +984,28 @@ namespace BloodSaved.ViewModels
         return;
       }
 
-      WriteChanges();
-      _saveSlot.Save(_loadedSaveSlotPath);
+      _notificationService.Clear();
+      try
+      {
+        WriteChanges();
+        _saveSlot.Save(_loadedSaveSlotPath);
+      }
+      catch (Exception ex)
+      {
+        ShowSaveError(LoadedFileName, ex);
+        return;
+      }
+
       AcceptChanges();
       LastSaveText = "Saved";
+      _notificationService.ShowSuccess("Saved", $"Your changes were written to {LoadedFileName}.");
+    }
+
+    private void ShowSaveError(string? fileName, Exception ex)
+    {
+      //the write may have failed partway, so don't claim that the file is unchanged
+      _notificationService.ShowError("Save failed",
+        $"{fileName} was not saved and may be incomplete. Your edits are still open here: keep the editor open and try again, or use Save as to write a copy.{Environment.NewLine}{ex.Message}");
     }
 
     private async Task SaveAs(bool forceEncryption)
@@ -969,8 +1020,19 @@ namespace BloodSaved.ViewModels
         filters: new[] { new FilePickerFileType("Save Slot") { Patterns = new[] { "*.sav" } }, FilePickerFileTypes.All });
       if (saveAsStorageFile != null)
       {
-        WriteChanges();
-        _saveSlot.Save(saveAsStorageFile.Path.LocalPath, forceEncryption);
+        _notificationService.Clear();
+        try
+        {
+          WriteChanges();
+          _saveSlot.Save(saveAsStorageFile.Path.LocalPath, forceEncryption);
+        }
+        catch (Exception ex)
+        {
+          ShowSaveError(saveAsStorageFile.Name, ex);
+          return;
+        }
+
+        _notificationService.ShowSuccess($"{(forceEncryption ? "Encrypted" : "Decrypted")} copy saved", $"Your changes were written to {saveAsStorageFile.Name}.");
       }
     }
 
@@ -1076,18 +1138,29 @@ namespace BloodSaved.ViewModels
         filters: new[] { new FilePickerFileType("SVG Image") { Patterns = new[] { "*.svg" }, MimeTypes = new[] { "image/svg+xml" } } });
       if (saveAsStorageFile != null)
       {
-        using(FileStream mapStream = new FileStream(saveAsStorageFile.Path.LocalPath, FileMode.Create))
+        try
         {
-          using (StreamWriter mapWriter = new StreamWriter(mapStream))
+          using (FileStream mapStream = new FileStream(saveAsStorageFile.Path.LocalPath, FileMode.Create))
           {
-            mapWriter.Write(_saveSlot.GenerateSvgMap());
+            using (StreamWriter mapWriter = new StreamWriter(mapStream))
+            {
+              mapWriter.Write(_saveSlot.GenerateSvgMap());
+            }
           }
         }
+        catch (Exception ex)
+        {
+          _notificationService.ShowError("Map export failed", $"{saveAsStorageFile.Name} was not exported.{Environment.NewLine}{ex.Message}");
+          return;
+        }
+
+        _notificationService.ShowSuccess("Map exported", $"The map was written to {saveAsStorageFile.Name}.");
       }
     }
 
     private void CloseSaveSlot()
     {
+      _notificationService.Clear();
       IsSaveSlotLoaded = false;
       _saveSlot = null;
       InventoryItems.Clear();

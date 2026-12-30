@@ -33,7 +33,7 @@ namespace BloodSaved.Parsing.Sections
     public static ShardPossession Deserialize(SaveSection saveSection)
     {
       ShardPossession shardPossession = new ShardPossession();
-      using (SaveReader saveReader = new SaveReader(saveSection.Data))
+      using (SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset))
       {
         saveReader.ReadTypedArrayProperty(SaveConstants.ShardPossession, SaveConstants.ByteProperty, out int shardPossessionLength, out int shardPossessionCount);
         long shardPossessionCountOffset = saveReader.CurrentPosition - 4;

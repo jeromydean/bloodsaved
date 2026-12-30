@@ -16,14 +16,14 @@ namespace BloodSaved.Parsing.Sections
     public static m_RoomInfo Deserialize(SaveSection saveSection)
     {
       m_RoomInfo m_RoomInfo = new m_RoomInfo();
-      using (SaveReader saveReader = new SaveReader(saveSection.Data))
+      using (SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset))
       {
         saveReader.ReadTypedArrayProperty(SectionName, SaveConstants.StructProperty, out _, out int roomCount);
 
         saveReader.ReadStructProperty(SectionName, out string structName, out _, out Guid structId);
         if (!string.Equals(structName, StructName, StringComparison.Ordinal))
         {
-          throw new InvalidDataException($"{SectionName} struct type of '{structName}' is not correct, expected {StructName}.");
+          throw saveReader.Unexpected($"{SectionName} struct type of '{structName}' is not correct, expected {StructName}.");
         }
 
         m_RoomInfo._structId = structId;

@@ -12,7 +12,7 @@ namespace BloodSaved.Parsing.Sections
     public static ScenarioFlags Deserialize(SaveSection saveSection)
     {
       ScenarioFlags scenarioFlags = new ScenarioFlags();
-      using SaveReader saveReader = new SaveReader(saveSection.Data);
+      using SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset);
       scenarioFlags.Flags = saveReader.ReadBoolArrayProperty(SaveConstants.ScenarioFlags);
       return scenarioFlags;
     }

@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using BloodSaved.Services;
 using BloodSaved.ViewModels;
 
 namespace BloodSaved.Views
@@ -27,11 +28,12 @@ namespace BloodSaved.Views
     }
 #endif
 
-    public MainView(MainViewModel dataContext)
+    public MainView(MainViewModel dataContext, INotificationService notificationService)
     {
       DataContext = dataContext;
       InitializeComponent();
       Title = $"BloodSaved (v{Assembly.GetExecutingAssembly().GetName().Version})";
+      notificationService.Attach(this);
     }
 
     private void SelectAllClick(object? sender, RoutedEventArgs e)

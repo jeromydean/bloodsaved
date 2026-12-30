@@ -227,6 +227,7 @@ namespace BloodSaved.Parsing
       SaveSlot saveSlot = new SaveSlot();
 
       byte[] saveData = File.ReadAllBytes(filename);
+      byte[] fileStart = saveData.Take(4).ToArray();
 
       //validate checksum
       using (MD5 md5 = MD5.Create())
@@ -247,7 +248,7 @@ namespace BloodSaved.Parsing
 
       if (!Enumerable.SequenceEqual(s_plainPreamble, saveData.Take(4)))
       {
-        throw new InvalidDataException("Unknown file header data.");
+        throw new InvalidDataException($"Expected the file to start with {{{s_plainPreamble.ToArray().ToHexString()}}}, or {{{s_cipheredPreamble.ToArray().ToHexString()}}} if encrypted, but read {{{fileStart.ToHexString()}}}.");
       }
 
       using (SaveReader saveReader = new SaveReader(saveData))
@@ -302,7 +303,8 @@ namespace BloodSaved.Parsing
               saveReader.ReadBytes(13);
               break;
             default:
-              throw new InvalidDataException($"Unknown save section type of '{type}' at offset {saveReader.BaseStream.Position}.");
+              throw saveReader.UnexpectedPropertyType("the save", name, type,
+                SaveConstants.StructProperty, SaveConstants.BoolProperty, SaveConstants.NameProperty, SaveConstants.FloatProperty, SaveConstants.MapProperty, SaveConstants.ArrayProperty, SaveConstants.UInt32Property);
           }
 
           saveSlot._saveSections.Add(saveReader.CloneSectionFromCheckpoint(name, type));
@@ -313,12 +315,11 @@ namespace BloodSaved.Parsing
 
         if (!saveReader.EndOfStream)
         {
-          throw new InvalidDataException($"Expected end of save data.");
+          throw saveReader.Unexpected("Expected end of save data.");
         }
       }
 
-      saveSlot.Info = Info.Deserialize(saveSlot._saveSections
-        .Single(s => s.Name == SaveConstants.Info));
+      saveSlot.Info = Info.Deserialize(saveSlot.GetRequiredSection(SaveConstants.Info));
 
       if (saveSlot.FindSection(SaveConstants.CompletedTutorials) is SaveSection completedTutorialsSection)
       {
@@ -336,18 +337,14 @@ namespace BloodSaved.Parsing
       }
 
       //map data
-      saveSlot.m_Traverse = m_Traverse.Deserialize(saveSlot._saveSections
-        .Single(s => s.Name == "m_Traverse"));
+      saveSlot.m_Traverse = m_Traverse.Deserialize(saveSlot.GetRequiredSection("m_Traverse"));
 
       //total experience, etc.
-      saveSlot.StatusData = StatusData.Deserialize(saveSlot._saveSections
-        .Single(s => s.Name == SaveConstants.StatusData));
+      saveSlot.StatusData = StatusData.Deserialize(saveSlot.GetRequiredSection(SaveConstants.StatusData));
 
-      saveSlot.Inventory = InventoryData.Deserialize(saveSlot._saveSections
-        .Single(s => s.Name == SaveConstants.InventoryData));
+      saveSlot.Inventory = InventoryData.Deserialize(saveSlot.GetRequiredSection(SaveConstants.InventoryData));
 
-      saveSlot.ShardPossession = ShardPossession.Deserialize(saveSlot._saveSections
-        .Single(s => s.Name == SaveConstants.ShardPossession));
+      saveSlot.ShardPossession = ShardPossession.Deserialize(saveSlot.GetRequiredSection(SaveConstants.ShardPossession));
 
       if (saveSlot.FindSection(SaveConstants.GameRecord) is SaveSection gameRecordSection)
       {
@@ -375,6 +372,12 @@ namespace BloodSaved.Parsing
       }
 
       return saveSlot;
+    }
+
+    private SaveSection GetRequiredSection(string name)
+    {
+      return FindSection(name)
+        ?? throw new InvalidDataException($"Expected a '{name}' section, but the save doesn't have one.");
     }
 
     private SaveSection? FindSection(string name)

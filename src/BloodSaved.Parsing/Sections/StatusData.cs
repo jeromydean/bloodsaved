@@ -68,7 +68,7 @@ namespace BloodSaved.Parsing.Sections
     public static StatusData Deserialize(SaveSection saveSection)
     {
       StatusData statusData = new StatusData();
-      using (SaveReader saveReader = new SaveReader(saveSection.Data))
+      using (SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset))
       {
         saveReader.ReadArrayProperty("StatusData", out _, out int statusDataLength, out int statusDataCount);
 
@@ -120,7 +120,7 @@ namespace BloodSaved.Parsing.Sections
 
               for (int i = 0; i < familiarTotalExperienceCount; i++)
               {
-                ItemId familiarItemId = saveReader.ReadLengthPrefixedString().ToItemId();
+                ItemId familiarItemId = saveReader.ReadItemId();
                 int experience = saveReader.ReadInt32();
 
                 statusData.FamiliarTotalExperience.Add(familiarItemId, experience);
@@ -136,7 +136,8 @@ namespace BloodSaved.Parsing.Sections
               saveReader.SkipStructProperty(name);
               break;
             default:
-              throw new NotImplementedException();
+              throw saveReader.UnexpectedPropertyType(SaveConstants.StatusData, name, type,
+                SaveConstants.IntProperty, "StrProperty", SaveConstants.NameProperty, SaveConstants.FloatProperty, SaveConstants.ByteProperty, SaveConstants.BoolProperty, SaveConstants.MapProperty, SaveConstants.ArrayProperty, SaveConstants.StructProperty);
           }
 
           statusData._saveSections.Add(saveReader.CloneSectionFromCheckpoint(name, type));

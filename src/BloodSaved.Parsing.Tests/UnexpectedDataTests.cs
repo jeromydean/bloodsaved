@@ -35,11 +35,81 @@ namespace BloodSaved.Parsing.Tests
     [InlineData("QuestData")]
     [InlineData("GraveManager")]
     [InlineData("EventListenerManager")]
+    [InlineData("StatusData")]
+    [InlineData("GameRecord")]
     public void UnknownPropertyTypeIsRejected(string sectionName)
     {
       byte[] section = RawBytes.PropertyListSection(sectionName, RawBytes.UnknownProperty("Future"));
 
-      AssertRejected(sectionName, section, "MysteryProperty");
+      AssertRejected(sectionName, section, $"Property 'Future' in {sectionName} has type 'MysteryProperty', expected one of: ");
+    }
+
+    [Fact]
+    public void UnknownPropertyTypeInAStructIsRejected()
+    {
+      byte[] info = RawBytes.StructProperty("Info", "PBSaveGameDataInfo", RawBytes.UnknownProperty("Future"));
+      byte[] gameRecord = RawBytes.PropertyListSection("GameRecord", RawBytes.StructProperty("PCInfo", "PBPCRecord", RawBytes.UnknownProperty("Future")));
+
+      AssertRejected("Info", info, "Property 'Future' in Info has type 'MysteryProperty'");
+      AssertRejected("GameRecord", gameRecord, "Property 'Future' in PCInfo has type 'MysteryProperty'");
+    }
+
+    [Fact]
+    public void UnexpectedIntPropertyBytesAreRejected()
+    {
+      byte[] property = RawBytes.IntProperty("HitPoint", 7);
+      property[^13] = 8;//the length, which is always 4 for an int
+
+      AssertRejected("StatusData", RawBytes.PropertyListSection("StatusData", property), "int property 'HitPoint'");
+    }
+
+    [Theory]
+    [InlineData("EPBGameLevel")]
+    [InlineData("EPBGameModeType")]
+    public void UnknownInfoEnumValueIsRejected(string enumName)
+    {
+      byte[] value = [.. RawBytes.String(enumName), 0, .. RawBytes.String($"{enumName}::Future")];
+
+      AssertRejected("Info", RawBytes.StructProperty("Info", "PBSaveGameDataInfo", value), $"read '{enumName}::Future'");
+    }
+
+    [Fact]
+    public void ErrorSaysWhereTheDataIsInTheFile()
+    {
+      RawSave save = RawSave.Load(TestSavePaths.StorySaves.DenOfBehemoths);
+      byte[] unknownProperty = RawBytes.UnknownProperty("Future");
+      save.Replace("StatusData", RawBytes.PropertyListSection("StatusData", RawBytes.IntProperty("HitPoint", 7), unknownProperty));
+      byte[] fileBytes = save.ToFileBytes();
+      int expectedOffset = fileBytes.AsSpan().IndexOf(unknownProperty);
+
+      InvalidDataException exception = Assert.Throws<InvalidDataException>(() => SaveTestHelper.LoadBytes(fileBytes));
+
+      Assert.EndsWith($"File offset: 0x{expectedOffset:X}.", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UnknownItemErrorSaysWhereTheItemIs()
+    {
+      byte[] item = RawBytes.String("NotARealItem");
+      byte[] section = RawBytes.PropertyListSection("StatusData", RawBytes.MapProperty("FamiliarTotalExperience", "NameProperty", "IntProperty", 1, item, RawBytes.Int32(5)));
+
+      AssertRejected("StatusData", section, $"'NotARealItem'. File offset: 0x{section.AsSpan().IndexOf(item):X}.");
+    }
+
+    [Theory]
+    [InlineData("Info")]
+    [InlineData("m_Traverse")]
+    [InlineData("StatusData")]
+    [InlineData("InventoryData")]
+    [InlineData("ShardPossession")]
+    public void MissingRequiredSectionIsNamed(string sectionName)
+    {
+      RawSave save = RawSave.Load(TestSavePaths.StorySaves.DenOfBehemoths);
+      save.Sections.Remove(save.Get(sectionName));
+
+      InvalidDataException exception = Assert.Throws<InvalidDataException>(() => SaveTestHelper.LoadBytes(save.ToFileBytes()));
+
+      Assert.Contains($"'{sectionName}'", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]

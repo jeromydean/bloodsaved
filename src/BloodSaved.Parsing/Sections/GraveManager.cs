@@ -29,7 +29,7 @@ namespace BloodSaved.Parsing.Sections
     public static GraveManager Deserialize(SaveSection saveSection)
     {
       GraveManager graveManager = new GraveManager();
-      using SaveReader saveReader = new SaveReader(saveSection.Data);
+      using SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset);
       saveReader.ReadTypedArrayProperty(SaveConstants.GraveManager, SaveConstants.ByteProperty, out int length, out _);
       long sectionEnd = saveReader.CurrentPosition - 4 + length;
       while (saveReader.CurrentPosition < sectionEnd)

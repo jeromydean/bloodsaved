@@ -169,7 +169,7 @@ namespace BloodSaved.Parsing.Tests
     [InlineData("d7641d00257edb2c52fe97eb4da7fdeda7f7d09ca244ce2666bf242c9f18b039")]
     public void SystemSaveIsRejected(string sha256Hex)
     {
-      Assert.ThrowsAny<Exception>(() => SaveSlot.Load(TestSavePaths.System(sha256Hex)));
+      Assert.Throws<InvalidDataException>(() => SaveSlot.Load(TestSavePaths.System(sha256Hex)));
     }
   }
 }

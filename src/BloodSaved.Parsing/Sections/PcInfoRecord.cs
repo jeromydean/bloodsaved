@@ -96,7 +96,8 @@ namespace BloodSaved.Parsing.Sections
             saveReader.SkipStructProperty(name);
             break;
           default:
-            throw new NotImplementedException($"Unhandled PCInfo property '{name}' ({type}).");
+            throw saveReader.UnexpectedPropertyType(SaveConstants.PCInfo, name, type,
+              SaveConstants.IntProperty, SaveConstants.FloatProperty, SaveConstants.BoolProperty, SaveConstants.NameProperty, SaveConstants.ArrayProperty, SaveConstants.MapProperty, SaveConstants.StructProperty);
         }
 
         pcInfo._saveSections.Add(saveReader.CloneSectionFromCheckpoint(name, type));
@@ -179,7 +180,7 @@ namespace BloodSaved.Parsing.Sections
     {
       if (count != expectedCount)
       {
-        throw new InvalidDataException($"Expected {expectedCount} array entries but read {count}.");
+        throw saveReader.Unexpected($"Expected {expectedCount} array entries but read {count}.");
       }
 
       return saveReader.ReadInt32Values(count);

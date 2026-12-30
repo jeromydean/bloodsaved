@@ -32,7 +32,26 @@ namespace BloodSaved.Parsing
       }
     }
 
-    public SaveReader(byte[] input) : base(new MemoryStream(input)) { }
+    private readonly long _fileOffset;
+
+    /// <param name="fileOffset">Where the input starts in the save file, so that errors can say where the problem is.</param>
+    public SaveReader(byte[] input, long fileOffset = 0) : base(new MemoryStream(input))
+    {
+      _fileOffset = fileOffset;
+    }
+
+    /// <summary>Creates the error for data that isn't what the parser expects, with its place in the save file.</summary>
+    /// <param name="position">Position in this reader of the unexpected data. The current position if left out.</param>
+    public InvalidDataException Unexpected(string message, long? position = null)
+    {
+      return new InvalidDataException($"{message} File offset: 0x{_fileOffset + (position ?? CurrentPosition):X}.");
+    }
+
+    /// <summary>Creates the error for the property last peeked at, when its type isn't one the section can read.</summary>
+    public InvalidDataException UnexpectedPropertyType(string sectionName, string propertyName, string type, params string[] expectedTypes)
+    {
+      return Unexpected($"Property '{propertyName}' in {sectionName} has type '{type}', expected one of: {string.Join(", ", expectedTypes)}.", Checkpoint);
+    }
 
     public Header ReadHeader()
     {
@@ -156,7 +175,8 @@ namespace BloodSaved.Parsing
           ReadIntProperty(propertyName);
           break;
         default:
-          throw new InvalidDataException($"Unknown {sectionName} property type '{type}'.");
+          throw UnexpectedPropertyType(sectionName, propertyName, type,
+            SaveConstants.ArrayProperty, SaveConstants.StructProperty, SaveConstants.BoolProperty, SaveConstants.NameProperty, SaveConstants.IntProperty);
       }
     }
 
@@ -197,14 +217,30 @@ namespace BloodSaved.Parsing
       return value;
     }
 
+    /// <summary>Reads an item id. An unknown one is rejected.</summary>
+    public ItemId ReadItemId()
+    {
+      long itemOffset = CurrentPosition;
+      string value = ReadLengthPrefixedString();
+      try
+      {
+        return value.ToItemId();
+      }
+      catch (InvalidDataException ex)
+      {
+        throw Unexpected(ex.Message, itemOffset);
+      }
+    }
+
     /// <summary>Reads an item id and checks that it belongs to the category the save stores it under.</summary>
     public ItemId ReadItemId(ItemCategory expectedCategory)
     {
-      ItemId itemId = ReadLengthPrefixedString().ToItemId();
+      long itemOffset = CurrentPosition;
+      ItemId itemId = ReadItemId();
       ItemCategory itemIdCategory = itemId.GetCategory();
       if (itemIdCategory != expectedCategory)
       {
-        throw new InvalidDataException($"Item category ('{itemIdCategory}') does not match the inventory set category ('{expectedCategory}').");
+        throw Unexpected($"Item category ('{itemIdCategory}') does not match the inventory set category ('{expectedCategory}').", itemOffset);
       }
 
       return itemId;
@@ -244,12 +280,7 @@ namespace BloodSaved.Parsing
 
     public string ReadStrProperty(string propertyName)
     {
-      string actualPropertyName = ReadLengthPrefixedString();
-      if (!string.Equals(propertyName, actualPropertyName))
-      {
-        throw new FormatException();
-      }
-
+      VerifyAndReadLengthPrefixedString(propertyName);
       VerifyAndReadLengthPrefixedString("StrProperty");
 
       int strPropertyLength = ReadInt32();
@@ -259,12 +290,7 @@ namespace BloodSaved.Parsing
 
     public void ReadEnumProperty(string propertyName, out string enumType, out string enumValue)
     {
-      string actualPropertyName = ReadLengthPrefixedString();
-      if (!string.Equals(propertyName, actualPropertyName))
-      {
-        throw new FormatException();
-      }
-
+      VerifyAndReadLengthPrefixedString(propertyName);
       VerifyAndReadLengthPrefixedString("EnumProperty");
       int length = ReadInt32();
       VerifyNullPadBytes(4);
@@ -275,17 +301,14 @@ namespace BloodSaved.Parsing
 
     public int ReadIntProperty(string propertyName)
     {
-      string actualPropertyName = ReadLengthPrefixedString();
-      if (!string.Equals(propertyName, actualPropertyName))
-      {
-        throw new FormatException();
-      }
-
+      VerifyAndReadLengthPrefixedString(propertyName);
       VerifyAndReadLengthPrefixedString(SaveConstants.IntProperty);
 
-      if (!Enumerable.SequenceEqual(s_intPropertyBytes, ReadBytes(9)))
+      long tagOffset = CurrentPosition;
+      byte[] intTypeData = ReadBytes(9);
+      if (!Enumerable.SequenceEqual(s_intPropertyBytes, intTypeData))
       {
-        throw new NotImplementedException();
+        throw Unexpected($"Expected {{{s_intPropertyBytes.ToArray().ToHexString()}}} before the value of int property '{propertyName}' but read {{{intTypeData.ToHexString()}}}.", tagOffset);
       }
 
       return ReadInt32();
@@ -346,7 +369,7 @@ namespace BloodSaved.Parsing
       ReadArrayProperty(propertyName, out string arrayType, out length, out count);
       if (!string.Equals(arrayType, expectedArrayType, StringComparison.Ordinal))
       {
-        throw new InvalidDataException($"{propertyName} array type of '{arrayType}' is not correct, expected {expectedArrayType}.");
+        throw Unexpected($"{propertyName} array type of '{arrayType}' is not correct, expected {expectedArrayType}.");
       }
     }
 
@@ -405,21 +428,21 @@ namespace BloodSaved.Parsing
       ReadBytePropertyTag(propertyName, out string enumType, out int length);
       if (!string.Equals(enumType, expectedEnumType, StringComparison.Ordinal))
       {
-        throw new InvalidDataException($"{propertyName} enum type of '{enumType}' is not correct, expected {expectedEnumType}.");
+        throw Unexpected($"{propertyName} enum type of '{enumType}' is not correct, expected {expectedEnumType}.");
       }
 
       long valueOffset = CurrentPosition;
       string value = ReadLengthPrefixedString();
       if (CurrentPosition - valueOffset != length)
       {
-        throw new InvalidDataException($"{propertyName} has invalid length specified, specified={length}, actual={CurrentPosition - valueOffset}.");
+        throw Unexpected($"{propertyName} has invalid length specified, specified={length}, actual={CurrentPosition - valueOffset}.", valueOffset);
       }
 
       string prefix = $"{expectedEnumType}::";
       string? name = Enum.GetNames<TEnum>().SingleOrDefault(name => string.Equals($"{prefix}{name}", value, StringComparison.Ordinal));
       if (name == null)
       {
-        throw new InvalidDataException($"Expected a {propertyName} value of {prefix}{{{string.Join(", ", Enum.GetNames<TEnum>())}}} but read '{value}'.");
+        throw Unexpected($"Expected a {propertyName} value of {prefix}{{{string.Join(", ", Enum.GetNames<TEnum>())}}} but read '{value}'.", valueOffset);
       }
 
       return Enum.Parse<TEnum>(name);
@@ -446,20 +469,22 @@ namespace BloodSaved.Parsing
     {
       VerifyAndReadLengthPrefixedString(propertyName);
       VerifyAndReadLengthPrefixedString(SaveConstants.FloatProperty);
+      long tagOffset = CurrentPosition;
       byte[] floatTypeData = ReadBytes(9);
       if (!Enumerable.SequenceEqual(s_floatPropertyBytes, floatTypeData))
       {
-        throw new InvalidDataException($"Unknown float type encountered {{{floatTypeData.ToHexString()}}}");
+        throw Unexpected($"Expected {{{s_floatPropertyBytes.ToArray().ToHexString()}}} before the value of float property '{propertyName}' but read {{{floatTypeData.ToHexString()}}}.", tagOffset);
       }
       return ReadSingle();
     }
 
     public void VerifyAndReadLengthPrefixedString(string expectedValue)
     {
+      long valueOffset = CurrentPosition;
       string actualValue = ReadLengthPrefixedString();
       if (!string.Equals(expectedValue, actualValue))
       {
-        throw new InvalidDataException($"Expected '{expectedValue}' but read '{actualValue}'.");
+        throw Unexpected($"Expected '{expectedValue}' but read '{actualValue}'.", valueOffset);
       }
     }
 
@@ -467,7 +492,7 @@ namespace BloodSaved.Parsing
     {
       if (!EndOfStream)
       {
-        throw new InvalidDataException($"Expected end of '{elementName}' element.");
+        throw Unexpected($"Expected end of '{elementName}' element.");
       }
     }
 
@@ -477,7 +502,7 @@ namespace BloodSaved.Parsing
       int actualLength = (int)(CurrentPosition - countOffset);
       if (actualLength != length)
       {
-        throw new InvalidDataException($"{sectionName} section has invalid length specified, specifed={length}, actual={actualLength}.");
+        throw Unexpected($"{sectionName} section has invalid length specified, specifed={length}, actual={actualLength}.", countOffset);
       }
     }
 
@@ -487,16 +512,17 @@ namespace BloodSaved.Parsing
       VerifyArrayLength(sectionName, countOffset, length);
       if (length - 4 != count)
       {
-        throw new InvalidDataException($"{sectionName} section has invalid count specified, specifed={count}, actual={(length - 4)}.");
+        throw Unexpected($"{sectionName} section has invalid count specified, specifed={count}, actual={(length - 4)}.", countOffset);
       }
     }
 
     public void VerifyNullPadBytes(int count)
     {
+      long bytesOffset = CurrentPosition;
       byte[] bytes = ReadBytes(count);
       if (!bytes.All(b => b == 0))
       {
-        throw new InvalidDataException($"Expected {count} null bytes, read {{{bytes.ToHexString()}}}.");
+        throw Unexpected($"Expected {count} null bytes, read {{{bytes.ToHexString()}}}.", bytesOffset);
       }
     }
   }

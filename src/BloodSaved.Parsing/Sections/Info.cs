@@ -74,7 +74,7 @@ namespace BloodSaved.Parsing.Sections
     public static Info Deserialize(SaveSection saveSection)
     {
       Info info = new Info();
-      using (SaveReader saveReader = new SaveReader(saveSection.Data))
+      using (SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset))
       {
         saveReader.ReadStructProperty("Info", out _, out int infoLength, out _);
 
@@ -89,14 +89,13 @@ namespace BloodSaved.Parsing.Sections
           {
             saveReader.VerifyAndReadLengthPrefixedString("EPBGameLevel");
             saveReader.ReadByte();
-            info.EPBGameLevel = Enum.Parse<EPBGameLevel>(saveReader.ReadLengthPrefixedString().Replace("EPBGameLevel::", string.Empty));
+            info.EPBGameLevel = ReadEnumValue<EPBGameLevel>(saveReader);
           }
           else if (string.Equals(name, "EPBGameModeType"))
           {
             saveReader.VerifyAndReadLengthPrefixedString("EPBGameModeType");
             saveReader.ReadByte();
-            string rawMode = saveReader.ReadLengthPrefixedString();
-            info.EPBGameModeType = Enum.Parse<EPBGameModeType>(rawMode.Replace("EPBGameModeType::", string.Empty));
+            info.EPBGameModeType = ReadEnumValue<EPBGameModeType>(saveReader);
           }
           else
           {
@@ -143,7 +142,8 @@ namespace BloodSaved.Parsing.Sections
                 saveReader.SkipStructProperty(name);
                 break;
               default:
-                throw new NotImplementedException();
+                throw saveReader.UnexpectedPropertyType(SaveConstants.Info, name, type,
+                  SaveConstants.IntProperty, "StrProperty", SaveConstants.NameProperty, SaveConstants.FloatProperty, SaveConstants.ByteProperty, SaveConstants.BoolProperty, "EnumProperty", SaveConstants.ArrayProperty, SaveConstants.StructProperty);
             }
           }
 
@@ -154,6 +154,20 @@ namespace BloodSaved.Parsing.Sections
       }
 
       return info;
+    }
+
+    private static TEnum ReadEnumValue<TEnum>(SaveReader saveReader)
+      where TEnum : struct, Enum
+    {
+      string prefix = $"{typeof(TEnum).Name}::";
+      long valueOffset = saveReader.CurrentPosition;
+      string value = saveReader.ReadLengthPrefixedString();
+      if (!Enum.TryParse(value.Replace(prefix, string.Empty), out TEnum result))
+      {
+        throw saveReader.Unexpected($"Expected {prefix}{{{string.Join(", ", Enum.GetNames<TEnum>())}}} but read '{value}'.", valueOffset);
+      }
+
+      return result;
     }
 
     public byte[] Serialize()

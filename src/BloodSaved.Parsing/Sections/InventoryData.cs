@@ -42,7 +42,7 @@ namespace BloodSaved.Parsing.Sections
     public static InventoryData Deserialize(SaveSection saveSection)
     {
       InventoryData inventoryData = new InventoryData();
-      using (SaveReader saveReader = new SaveReader(saveSection.Data))
+      using (SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset))
       {
         saveReader.ReadTypedArrayProperty(SaveConstants.InventoryData, SaveConstants.ByteProperty, out int inventoryDataLength, out int inventoryDataCount);
         long inventoryDataCountOffset = saveReader.CurrentPosition - 4;
@@ -63,13 +63,13 @@ namespace BloodSaved.Parsing.Sections
           int inventorySetSize = saveReader.ReadInt32();
           for (int i = 0; i < inventorySetSize; i++)
           {
-            ItemId itemId = saveReader.ReadLengthPrefixedString().ToItemId();
+            ItemId itemId = saveReader.ReadItemId();
             ItemCategory itemIdCategory = itemId.GetCategory();
 
             //verify the set and item category match
             if (!inventorySet.Contains(itemIdCategory))
             {
-              throw new InvalidDataException($"Item category ('{itemIdCategory}') does not match the inventory set category.");
+              throw saveReader.Unexpected($"Item category ('{itemIdCategory}') does not match the inventory set category.");
             }
 
             inventoryData.Items.Add(ReadItem(saveReader, itemId));
@@ -93,7 +93,7 @@ namespace BloodSaved.Parsing.Sections
 
         if (!saveReader.EndOfStream)
         {
-          throw new InvalidDataException($"Expected end of 'InventoryData' section.");
+          throw saveReader.Unexpected($"Expected end of 'InventoryData' section.");
         }
 
         saveReader.VerifyByteArrayLength(SaveConstants.InventoryData, inventoryDataCountOffset, inventoryDataLength, inventoryDataCount);

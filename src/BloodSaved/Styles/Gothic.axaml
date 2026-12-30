@@ -17,6 +17,8 @@
     <SolidColorBrush x:Key="ChosenBrush" Color="#5CC4202F" />
     <SolidColorBrush x:Key="ChosenTextBrush" Color="#FFD48A" />
 
+    <SolidColorBrush x:Key="NotificationCardBackgroundBrush" Color="#1C1626" />
+
     <SolidColorBrush x:Key="DataGridColumnHeaderBackgroundBrush" Color="Transparent" />
     <SolidColorBrush x:Key="DataGridColumnHeaderHoveredBackgroundBrush" Color="#10FFFFFF" />
     <SolidColorBrush x:Key="DataGridColumnHeaderPressedBackgroundBrush" Color="#20FFFFFF" />

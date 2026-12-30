@@ -36,6 +36,8 @@ namespace BloodSaved
     {
       services.AddTransient<IFilePickerService, FilePickerService>();
       services.AddTransient<IWindowService, WindowService>();
+      services.AddTransient<IClipboardService, ClipboardService>();
+      services.AddSingleton<INotificationService, NotificationService>();
 
       //viewmodels
       Type viewModelBaseType = typeof(ViewModelBase);

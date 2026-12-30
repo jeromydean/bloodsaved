@@ -15,7 +15,7 @@ namespace BloodSaved.Parsing.Sections
     public static EventListenerManager Deserialize(SaveSection saveSection)
     {
       EventListenerManager eventListenerManager = new EventListenerManager();
-      using SaveReader saveReader = new SaveReader(saveSection.Data);
+      using SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset);
       saveReader.ReadTypedArrayProperty(SaveConstants.EventListenerManager, SaveConstants.ByteProperty, out int length, out _);
       long sectionEnd = saveReader.CurrentPosition - 4 + length;
       while (saveReader.CurrentPosition < sectionEnd)

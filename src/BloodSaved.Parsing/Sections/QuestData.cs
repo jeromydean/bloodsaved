@@ -78,7 +78,7 @@ namespace BloodSaved.Parsing.Sections
     public static QuestData Deserialize(SaveSection saveSection)
     {
       QuestData questData = new QuestData();
-      using SaveReader saveReader = new SaveReader(saveSection.Data);
+      using SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset);
       saveReader.ReadTypedArrayProperty(SaveConstants.QuestData, SaveConstants.ByteProperty, out int questDataLength, out _);
       long questDataEnd = saveReader.CurrentPosition - 4 + questDataLength;
       while (saveReader.CurrentPosition < questDataEnd)
@@ -148,7 +148,7 @@ namespace BloodSaved.Parsing.Sections
       saveReader.ReadArrayProperty(AcceptedPropertyName, out string arrayType, out _, out int count);
       if (!string.Equals(arrayType, SaveConstants.StructProperty, StringComparison.Ordinal))
       {
-        throw new InvalidDataException($"Accepted quest array type of '{arrayType}' is not correct, expected StructProperty.");
+        throw saveReader.Unexpected($"Accepted quest array type of '{arrayType}' is not correct, expected StructProperty.");
       }
 
       for (int i = 0; i < count; i++)
@@ -161,7 +161,7 @@ namespace BloodSaved.Parsing.Sections
         saveReader.ReadStructProperty(AcceptedPropertyName, out string structName, out int structLength, out _);
         if (!string.Equals(structName, AcceptedStructName, StringComparison.Ordinal))
         {
-          throw new InvalidDataException($"Accepted quest struct type of '{structName}' is not correct, expected {AcceptedStructName}.");
+          throw saveReader.Unexpected($"Accepted quest struct type of '{structName}' is not correct, expected {AcceptedStructName}.");
         }
 
         long structEnd = saveReader.CurrentPosition + structLength;

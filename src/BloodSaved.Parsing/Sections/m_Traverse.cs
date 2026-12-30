@@ -11,12 +11,12 @@ namespace BloodSaved.Parsing.Sections
     public static m_Traverse Deserialize(SaveSection saveSection)
     {
       m_Traverse m_Traverse = new m_Traverse();
-      using SaveReader saveReader = new SaveReader(saveSection.Data);
+      using SaveReader saveReader = new SaveReader(saveSection.Data, saveSection.StartOffset);
       saveReader.ReadArrayProperty("m_Traverse", out _, out _, out int statusDataCount);
 
       if (statusDataCount != TraverseDataLength)
       {
-        throw new InvalidDataException($"Expected {TraverseDataLength} bytes of traversal data.");
+        throw saveReader.Unexpected($"Expected {TraverseDataLength} bytes of traversal data.");
       }
 
       //200 block X axis by 100 block Y axis = 20000
