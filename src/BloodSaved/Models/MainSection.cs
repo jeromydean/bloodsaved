@@ -6,6 +6,7 @@ namespace BloodSaved.Models
     Stats,
     Inventory,
     Shards,
+    Abilities,
     Techniques,
     Quests,
     Demons,

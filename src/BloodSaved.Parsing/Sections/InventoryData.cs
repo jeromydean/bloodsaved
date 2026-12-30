@@ -58,42 +58,21 @@ namespace BloodSaved.Parsing.Sections
         }
 
         //inventory
+        foreach (IReadOnlyList<ItemCategory> inventorySet in s_inventorySets)
         {
-          int inventorySetIndex = 0;
-          int inventorySetCount = 0;
           int inventorySetSize = saveReader.ReadInt32();
-
-          while (inventorySetIndex < s_inventorySets.Length)
+          for (int i = 0; i < inventorySetSize; i++)
           {
             ItemId itemId = saveReader.ReadLengthPrefixedString().ToItemId();
             ItemCategory itemIdCategory = itemId.GetCategory();
 
-            //verify the setIndexCategory and item category match
-            if (!s_inventorySets[inventorySetIndex].Contains(itemIdCategory))
+            //verify the set and item category match
+            if (!inventorySet.Contains(itemIdCategory))
             {
               throw new InvalidDataException($"Item category ('{itemIdCategory}') does not match the inventory set category.");
             }
 
             inventoryData.Items.Add(ReadItem(saveReader, itemId));
-
-            inventorySetCount++;
-            if (inventorySetCount == inventorySetSize)
-            {
-              while (inventorySetIndex < s_inventorySets.Length)
-              {
-                inventorySetIndex++;
-                if (inventorySetIndex < s_inventorySets.Length)
-                {
-                  inventorySetSize = saveReader.ReadInt32();
-
-                  if (inventorySetSize != 0)
-                  {
-                    inventorySetCount = 0;
-                    break;
-                  }
-                }
-              }
-            }
           }
         }
 

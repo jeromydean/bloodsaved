@@ -1,6 +1,7 @@
 using BloodSaved.Parsing.Enums;
 using BloodSaved.Parsing.Extensions;
 using BloodSaved.Parsing.Models;
+using BloodSaved.Parsing.Sections;
 
 namespace BloodSaved.Parsing.Tests
 {
@@ -50,6 +51,43 @@ namespace BloodSaved.Parsing.Tests
       Assert.Equal(
         Describe(original).Where(item => item.ItemId != target.ItemId),
         Describe(reloaded).Where(item => item.ItemId != target.ItemId));
+    }
+
+    [Fact]
+    public void WeaponCanBeAddedToASaveWithoutWeapons()
+    {
+      SaveSlot original = SaveTestHelper.LoadStory(TestSavePaths.StorySaves.BloodlessWithAbilities);
+      SaveSlot saveSlot = SaveTestHelper.LoadStory(TestSavePaths.StorySaves.BloodlessWithAbilities);
+      Assert.Equal(10, original.Inventory.Items.Count);
+      Assert.DoesNotContain(original.Inventory.Items, item => item.ItemId.GetCategory() == ItemCategory.Weapon);
+      ItemId weapon = Enum.GetValues<ItemId>().First(itemId => itemId.GetCategory() == ItemCategory.Weapon);
+
+      saveSlot.AddOrUpdateInventory(new InventoryItem { ItemId = weapon, Quantity = 3 });
+      SaveSlot reloaded = SaveTestHelper.Reload(saveSlot);
+
+      Assert.Equal(3, Assert.Single(reloaded.Inventory.Items, item => item.ItemId == weapon).Quantity);
+      Assert.Equal(Describe(original), Describe(reloaded).Where(item => item.ItemId != weapon));
+      Assert.Equal(original.Inventory.EquippedItems, reloaded.Inventory.EquippedItems);
+    }
+
+    [Fact]
+    public void InventoryWithoutAnyItemsKeepsItsBytes()
+    {
+      //129 empty equipment slots, 15 empty item sets, and no skill shards between the two marker bytes
+      byte[] content =
+      [
+        .. Enumerable.Repeat(RawBytes.String("None"), 129).SelectMany(slot => slot),
+        .. new byte[15 * 4],
+        1,
+        .. RawBytes.Int32(0),
+        4,
+      ];
+      byte[] section = RawBytes.ArrayProperty("InventoryData", "ByteProperty", content.Length, content);
+
+      InventoryData inventory = InventoryData.Deserialize(new SaveSection { Data = section });
+
+      Assert.Empty(inventory.Items);
+      Assert.Equal(section, inventory.Serialize());
     }
 
     [Fact]

@@ -184,37 +184,49 @@
             AutomationProperties.Name="Sections"
             SelectionMode="AlwaysSelected"
             SelectedIndex="{Binding SelectedSectionIndex}">
+            <!-- the default virtualizing panel makes items visible when it first shows them, which overrides IsVisible -->
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
             <ListBoxItem>
               <StackPanel Orientation="Horizontal">
                 <Viewbox><Path Data="M12,3 L19,6 V11 C19,16 16,19 12,21 C8,19 5,16 5,11 V6 Z" /></Viewbox>
                 <TextBlock Text="Stats" VerticalAlignment="Center" />
               </StackPanel>
             </ListBoxItem>
-            <ListBoxItem>
+            <ListBoxItem IsVisible="{Binding HasInventory}">
               <StackPanel Orientation="Horizontal">
                 <Viewbox><Path Data="M4,11 H20 V19 H4 Z M4,11 C4,7 7,5 12,5 C17,5 20,7 20,11 M12,10 V14" /></Viewbox>
                 <TextBlock Text="Inventory" VerticalAlignment="Center" />
               </StackPanel>
             </ListBoxItem>
-            <ListBoxItem>
+            <ListBoxItem IsVisible="{Binding HasShards}">
               <StackPanel Orientation="Horizontal">
                 <Viewbox><Path Data="M12,2 L18,9 L12,22 L6,9 Z M6,9 H18" /></Viewbox>
                 <TextBlock Text="Shards" VerticalAlignment="Center" />
               </StackPanel>
             </ListBoxItem>
-            <ListBoxItem IsVisible="{Binding HasGameRecord}">
+            <ListBoxItem IsVisible="{Binding HasAbilities}">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox><Path Data="M12,3 C12,3 6,11 6,15 A6,6 0 0 0 18,15 C18,11 12,3 12,3 Z" /></Viewbox>
+                <TextBlock Text="Abilities" VerticalAlignment="Center" />
+              </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem IsVisible="{Binding HasArchives}">
               <StackPanel Orientation="Horizontal">
                 <Viewbox><Path Data="M20,4 L9,15 M20,4 L19,8 L11,17 M6,13 L11,18 M4,20 L8,16" /></Viewbox>
                 <TextBlock Text="Techniques" VerticalAlignment="Center" />
               </StackPanel>
             </ListBoxItem>
-            <ListBoxItem IsVisible="{Binding HasGameRecord}">
+            <ListBoxItem IsVisible="{Binding HasArchives}">
               <StackPanel Orientation="Horizontal">
                 <Viewbox><Path Data="M6,4 H17 V17 A3,3 0 0 0 20,20 H9 A3,3 0 0 1 6,17 Z M9,8 H14 M9,12 H14" /></Viewbox>
                 <TextBlock Text="Quests" VerticalAlignment="Center" />
               </StackPanel>
             </ListBoxItem>
-            <ListBoxItem IsVisible="{Binding HasGameRecord}">
+            <ListBoxItem IsVisible="{Binding HasArchives}">
               <StackPanel Orientation="Horizontal">
                 <Viewbox><Path Data="M5,3 C5,7 7,8 8,9 M19,3 C19,7 17,8 16,9 M12,7 C8,7 6,10 6,13 C6,16 8,17 9,18 V21 H15 V18 C16,17 18,16 18,13 C18,10 16,7 12,7 Z M9.5,13 V13.1 M14.5,13 V13.1" /></Viewbox>
                 <TextBlock Text="Demons" VerticalAlignment="Center" />
@@ -247,7 +259,7 @@
             <StackPanel Spacing="14">
               <controls:GlassPanel Padding="20,16,20,20">
                 <StackPanel Spacing="12">
-                  <TextBlock Classes="heading" Text="Miriam" />
+                  <TextBlock Classes="heading" Text="{Binding CharacterName}" />
                   <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,14,Auto" ColumnSpacing="18">
                     <ItemsControl Grid.ColumnSpan="3" Grid.RowSpan="3" ItemsSource="{Binding MainFields}">
                       <ItemsControl.ItemsPanel>
@@ -257,7 +269,7 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="models:StatFieldModel">
-                          <StackPanel Spacing="5">
+                          <StackPanel Spacing="5" IsVisible="{Binding IsVisible}">
                             <DockPanel>
                               <TextBlock Classes="gold small" DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding SavedText}" />
                               <TextBlock Classes="muted" Text="{Binding Label}" />
@@ -278,7 +290,16 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <StackPanel Grid.Row="2" Grid.Column="2" Spacing="5" VerticalAlignment="Bottom">
+                    <StackPanel Grid.Row="2" Classes.noBullets="{Binding !HasShards}" Spacing="5" VerticalAlignment="Bottom">
+                      <StackPanel.Styles>
+                        <Style Selector="StackPanel">
+                          <Setter Property="Grid.Column" Value="2" />
+                        </Style>
+                        <!-- takes the place of the hidden bullet field -->
+                        <Style Selector="StackPanel.noBullets">
+                          <Setter Property="Grid.Column" Value="1" />
+                        </Style>
+                      </StackPanel.Styles>
                       <TextBlock Classes="muted" Text="Difficulty" />
                       <Border BorderBrush="{StaticResource FieldEdgeBrush}" BorderThickness="1" CornerRadius="3" Height="38">
                         <ListBox
@@ -297,7 +318,7 @@
                   </Grid>
                 </StackPanel>
               </controls:GlassPanel>
-              <controls:GlassPanel Padding="20,16,20,20" IsVisible="{Binding HasGameRecord}">
+              <controls:GlassPanel Padding="20,16,20,20" IsVisible="{Binding HasArchives}">
                 <StackPanel Spacing="10">
                   <TextBlock Classes="heading" Text="Game record" />
                   <ItemsControl ItemsSource="{Binding RecordFields}">
@@ -324,7 +345,7 @@
               </controls:GlassPanel>
             </StackPanel>
           </ScrollViewer>
-          <controls:GlassPanel Grid.Column="2" Padding="20,16" VerticalAlignment="Top">
+          <controls:GlassPanel Grid.Column="2" Padding="20,16" VerticalAlignment="Top" IsVisible="{Binding HasShards}">
             <DockPanel>
               <TextBlock Classes="heading" DockPanel.Dock="Top" Margin="0,0,0,8" Text="Familiar experience" />
               <ScrollViewer>
@@ -760,6 +781,53 @@
                         <CheckBox Classes="entry" IsChecked="{Binding IsCompleted}">
                           <DockPanel>
                             <TextBlock Classes="muted small" DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding Category}" />
+                            <TextBlock
+                              Classes.missing="{Binding !IsHeld}"
+                              Classes.gold="{Binding IsModified}"
+                              VerticalAlignment="Center"
+                              FontSize="17"
+                              FontWeight="Medium"
+                              TextTrimming="CharacterEllipsis"
+                              Text="{Binding Name}" />
+                          </DockPanel>
+                        </CheckBox>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Panel>
+          </DockPanel>
+        </controls:GlassPanel>
+
+        <controls:GlassPanel IsVisible="{Binding IsAbilitiesSection}">
+          <DockPanel>
+              <Border Classes="bar" DockPanel.Dock="Top" BorderThickness="0,0,0,1">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0">
+                    <RadioButton Classes="pane" GroupName="AbilityList" Content="All" IsChecked="{Binding AbilityList.ShowAll}" />
+                    <RadioButton Classes="pane" GroupName="AbilityList" Content="Unlocked" IsChecked="{Binding AbilityList.ShowHeld}" />
+                    <RadioButton Classes="pane" GroupName="AbilityList" Content="Missing" IsChecked="{Binding AbilityList.ShowMissing}" />
+                    <Button Classes="pane" Content="Unlock all shown" Command="{Binding UnlockVisibleAbilitiesCommand}" />
+                  </StackPanel>
+                  <TextBox Classes="search" PlaceholderText="Search abilities" Text="{Binding AbilityList.SearchText}" />
+                </DockPanel>
+              </Border>
+            <Panel>
+              <TextBlock Classes="muted" Margin="20" IsVisible="{Binding AbilityList.IsEmpty}" Text="Nothing matches. Clear the search or show all." />
+              <ScrollViewer>
+                <ItemsControl Margin="8,8,14,8" ItemsSource="{Binding AbilityList.Visible}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Columns="3" VerticalAlignment="Top" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="models:BloodlessAbilityModel">
+                      <Border Margin="6,0" BorderBrush="#14CDB9DC" BorderThickness="0,0,0,1">
+                        <CheckBox Classes="entry" IsChecked="{Binding IsUnlocked}">
+                          <DockPanel>
+                            <TextBlock Classes="muted small" DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding MaterialName}" />
                             <TextBlock
                               Classes.missing="{Binding !IsHeld}"
                               Classes.gold="{Binding IsModified}"

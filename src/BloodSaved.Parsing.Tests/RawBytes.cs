@@ -41,6 +41,16 @@ namespace BloodSaved.Parsing.Tests
       return Property(name, "NameProperty", [0], String(value));
     }
 
+    public static byte[] UnicodeStrProperty(string name, string value)
+    {
+      return Property(name, "StrProperty", [0], UnicodeString(value));
+    }
+
+    public static byte[] EnumByteProperty(string name, string enumType, string value)
+    {
+      return Property(name, "ByteProperty", [.. String(enumType), 0], String(value));
+    }
+
     public static byte[] ArrayProperty(string name, string elementType, int count, params byte[][] elements)
     {
       return Property(name, "ArrayProperty", [.. String(elementType), 0], [.. Int32(count), .. Concat(elements)]);

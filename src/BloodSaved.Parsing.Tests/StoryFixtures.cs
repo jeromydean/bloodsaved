@@ -15,13 +15,15 @@ namespace BloodSaved.Parsing.Tests
       }
     }
 
-    /// <summary>A new game (several sections missing), an early save, and two late saves.</summary>
+    /// <summary>A new game (several sections missing), an early save, two late saves, and two played as Bloodless.</summary>
     public static IEnumerable<object[]> Representative =>
     [
       [TestSavePaths.StorySaves.StartOfNormalMiriamGame],
       [TestSavePaths.StorySaves.AfterArvantvilleWarpRoomEntry],
       [TestSavePaths.StorySaves.DenOfBehemoths],
       [TestSavePaths.StorySaves.NativeAllQuestsComplete],
+      [TestSavePaths.StorySaves.StartOfNormalBloodlessGame],
+      [TestSavePaths.StorySaves.BloodlessWithAbilities],
     ];
   }
 }

@@ -13,6 +13,8 @@ namespace BloodSaved.Models
     private readonly Func<double> _get;
     private readonly Action<double> _set;
     private readonly Func<double>? _maximum;
+    private readonly Func<int>? _increment;
+    private readonly Func<bool>? _isVisible;
     private double _savedValue;
 
     /// <summary>The view model property that holds the number.</summary>
@@ -20,7 +22,9 @@ namespace BloodSaved.Models
 
     public string Label { get; }
 
-    public int Increment { get; }
+    public int Increment => _increment == null ? 1 : _increment();
+
+    public bool IsVisible => _isVisible == null || _isVisible();
 
     public int Decimals { get; }
 
@@ -52,17 +56,19 @@ namespace BloodSaved.Models
       string label,
       Func<double> get,
       Action<double> set,
-      int increment = 1,
+      Func<int>? increment = null,
       int decimals = 0,
-      Func<double>? maximum = null)
+      Func<double>? maximum = null,
+      Func<bool>? isVisible = null)
     {
       PropertyName = propertyName;
       Label = label;
-      Increment = increment;
       Decimals = decimals;
       _get = get;
       _set = set;
       _maximum = maximum;
+      _increment = increment;
+      _isVisible = isVisible;
       IncreaseCommand = new RelayCommand(() => Value = Math.Max((decimal)_get(), Math.Min((decimal)_get() + Increment, Maximum)));
       DecreaseCommand = new RelayCommand(() => Value = Math.Max((decimal)_get() - Increment, 0m));
     }
@@ -75,6 +81,7 @@ namespace BloodSaved.Models
 
     public void Refresh()
     {
+      OnPropertyChanged(nameof(IsVisible));
       OnPropertyChanged(nameof(Maximum));
       OnPropertyChanged(nameof(Value));
       OnPropertyChanged(nameof(IsModified));

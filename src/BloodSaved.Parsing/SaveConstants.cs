@@ -17,6 +17,7 @@
     public const string InventoryData = "InventoryData";
     public const string StatusData = "StatusData";
     public const string Info = "Info";
+    public const string PlayerType = "PlayerType";
     public const string ShardPossession = "ShardPossession";
     public const string GameRecord = "GameRecord";
     public const string EventListenerManager = "EventListenerManager";

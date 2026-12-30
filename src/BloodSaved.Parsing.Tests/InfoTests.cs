@@ -91,6 +91,79 @@ namespace BloodSaved.Parsing.Tests
       Assert.Equal(expected, Info.Deserialize(new SaveSection { Data = damaged }).Serialize());
     }
 
+    [Theory]
+    [InlineData(TestSavePaths.StorySaves.BloodlessWithAbilities, EPBGameModePlayer.Bloodless)]
+    [InlineData(TestSavePaths.StorySaves.DenOfBehemoths, EPBGameModePlayer.Miriam)]
+    public void PlayerTypeIsReadAndKeptWhenOtherValuesChange(string sha256Hex, EPBGameModePlayer expectedPlayerType)
+    {
+      SaveSlot saveSlot = SaveTestHelper.LoadStory(sha256Hex);
+      Assert.Equal(expectedPlayerType, saveSlot.Info.PlayerType);
+      List<RawProperty> before = RawSave.ParseStruct(RawSave.Load(sha256Hex).Get("Info"));
+
+      saveSlot.Info.TotalCoins = 4321;
+      saveSlot.Info.EPBGameLevel = EPBGameLevel.Nightmare;
+      SaveSlot reloaded = SaveTestHelper.Reload(saveSlot);
+      List<RawProperty> after = RawSave.ParseStruct(SaveTestHelper.SaveToRaw(saveSlot).Get("Info"));
+
+      Assert.Equal(expectedPlayerType, reloaded.Info.PlayerType);
+      Assert.Equal(4321, reloaded.Info.TotalCoins);
+      Assert.Equal(EPBGameLevel.Nightmare, reloaded.Info.EPBGameLevel);
+      Assert.Equal(DescribeUnedited(before), DescribeUnedited(after));
+
+      static IEnumerable<string> DescribeUnedited(List<RawProperty> properties)
+      {
+        return properties
+          .Where(property => property.Name is not ("TotalCoins" or "GameLevel"))
+          .Select(property => Convert.ToHexString(property.Data));
+      }
+    }
+
+    [Theory]
+    [InlineData("EPBGameModePlayer::Miriam", EPBGameModePlayer.Miriam)]
+    [InlineData("EPBGameModePlayer::ChildofLight", EPBGameModePlayer.ChildofLight)]
+    [InlineData("EPBGameModePlayer::Zangetsu", EPBGameModePlayer.Zangetsu)]
+    [InlineData("EPBGameModePlayer::Bloodless", EPBGameModePlayer.Bloodless)]
+    public void EveryPlayerTypeIsReadAndKeepsItsBytes(string savedValue, EPBGameModePlayer expected)
+    {
+      byte[] section = RawBytes.StructProperty("Info", "PBSaveGameDataInfo", RawBytes.EnumByteProperty("PlayerType", "EPBGameModePlayer", savedValue));
+
+      Info info = Info.Deserialize(new SaveSection { Data = section });
+
+      Assert.Equal(expected, info.PlayerType);
+      Assert.Equal(section, info.Serialize());
+    }
+
+    [Theory]
+    [InlineData("EPBGameModePlayer::Unknown")]
+    [InlineData("EPBGameModePlayer::3")]
+    [InlineData("Bloodless")]
+    public void UnknownPlayerTypeIsRejected(string savedValue)
+    {
+      byte[] section = RawBytes.StructProperty("Info", "PBSaveGameDataInfo", RawBytes.EnumByteProperty("PlayerType", "EPBGameModePlayer", savedValue));
+
+      InvalidDataException exception = Assert.Throws<InvalidDataException>(() => Info.Deserialize(new SaveSection { Data = section }));
+
+      Assert.Contains($"'{savedValue}'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PlayerTypeOfAnotherEnumIsRejected()
+    {
+      byte[] section = RawBytes.StructProperty("Info", "PBSaveGameDataInfo", RawBytes.EnumByteProperty("PlayerType", "OtherEnum", "OtherEnum::Value"));
+
+      InvalidDataException exception = Assert.Throws<InvalidDataException>(() => Info.Deserialize(new SaveSection { Data = section }));
+
+      Assert.Contains("OtherEnum", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UnicodeCharacterNameKeepsItsBytes()
+    {
+      byte[] section = RawBytes.StructProperty("Info", "PBSaveGameDataInfo", RawBytes.UnicodeStrProperty("CharacterName", "\u30DF\u30EA\u30A2\u30E0"));
+
+      Assert.Equal(section, Info.Deserialize(new SaveSection { Data = section }).Serialize());
+    }
+
     [Fact]
     public void UnknownPropertiesKeepTheirBytesWhenCoinsChange()
     {
@@ -100,6 +173,7 @@ namespace BloodSaved.Parsing.Tests
         RawBytes.FloatProperty("FutureFloat", 2.5f),
         RawBytes.BoolProperty("FutureBool", true),
         RawBytes.NameProperty("FutureName", "Name"),
+        RawBytes.EnumByteProperty("FutureEnum", "EFutureEnum", "EFutureEnum::Value"),
         RawBytes.ArrayProperty("FutureArray", "NameProperty", 1, RawBytes.String("Item")),
         RawBytes.StructProperty("FutureStruct", "SomeStruct", RawBytes.IntProperty("Inner", 9)),
       ];

@@ -77,6 +77,9 @@ namespace BloodSaved.ViewModels
     private bool _isSaveSlotLoaded;
 
     [ObservableProperty]
+    private string _characterName = nameof(EPBGameModePlayer.Miriam);
+
+    [ObservableProperty]
     private int _totalExperience;
 
     [ObservableProperty]
@@ -104,7 +107,15 @@ namespace BloodSaved.ViewModels
     private EPBGameLevel _ePBGameLevel;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasArchives))]
     private bool _hasGameRecord;
+
+    /// <summary>False for Bloodless, who has abilities instead.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAbilities))]
+    [NotifyPropertyChangedFor(nameof(HasInventory))]
+    [NotifyPropertyChangedFor(nameof(HasArchives))]
+    private bool _hasShards = true;
 
     [ObservableProperty]
     private int _totalSalesGold;
@@ -187,6 +198,7 @@ namespace BloodSaved.ViewModels
     [NotifyPropertyChangedFor(nameof(IsStatsSection))]
     [NotifyPropertyChangedFor(nameof(IsInventorySection))]
     [NotifyPropertyChangedFor(nameof(IsShardsSection))]
+    [NotifyPropertyChangedFor(nameof(IsAbilitiesSection))]
     [NotifyPropertyChangedFor(nameof(IsTechniquesSection))]
     [NotifyPropertyChangedFor(nameof(IsQuestsSection))]
     [NotifyPropertyChangedFor(nameof(IsDemonsSection))]
@@ -213,10 +225,19 @@ namespace BloodSaved.ViewModels
     [ObservableProperty]
     private string? _loadedFileName;
 
+    public bool HasAbilities => !HasShards;
+
+    /// <summary>False for Bloodless: her inventory holds only the materials of her abilities, and a few keys.</summary>
+    public bool HasInventory => !HasAbilities;
+
+    /// <summary>Whether to show techniques, quests and demons. Bloodless has no techniques or quests, and the game doesn't show her the demons.</summary>
+    public bool HasArchives => HasGameRecord && !HasAbilities;
+
     private MainSection SelectedSection => (MainSection)SelectedSectionIndex;
     public bool IsStatsSection => SelectedSection == MainSection.Stats;
     public bool IsInventorySection => SelectedSection == MainSection.Inventory;
     public bool IsShardsSection => SelectedSection == MainSection.Shards;
+    public bool IsAbilitiesSection => SelectedSection == MainSection.Abilities;
     public bool IsTechniquesSection => SelectedSection == MainSection.Techniques;
     public bool IsQuestsSection => SelectedSection == MainSection.Quests;
     public bool IsDemonsSection => SelectedSection == MainSection.Demons;
@@ -227,6 +248,7 @@ namespace BloodSaved.ViewModels
     {
       MainSection.Inventory => $"{ItemCategories.Sum(c => c.OwnedCount):N0} of {InventoryItems.Count:N0} owned",
       MainSection.Shards => $"{ShardCategories.Sum(c => c.OwnedCount):N0} of {Shards.Count:N0} owned",
+      MainSection.Abilities => $"{Abilities.Count(a => a.IsUnlocked)} of {Abilities.Count} unlocked",
       MainSection.Techniques => $"{Techniques.Count(t => t.IsMastered)} of {Techniques.Count(t => t.HasMastery)} mastered",
       MainSection.Quests => $"{Quests.Count(q => q.IsCompleted)} of {Quests.Count} completed",
       MainSection.Demons => $"{Demons.Count(d => d.IsDiscovered)} of {Demons.Count} discovered",
@@ -251,6 +273,7 @@ namespace BloodSaved.ViewModels
     public IReadOnlyList<CategoryModel> ShardCategories { get; }
     public FilteredList<InventoryItemModel> ItemList { get; }
     public FilteredList<InventoryItemModel> ShardList { get; }
+    public FilteredList<BloodlessAbilityModel> AbilityList { get; }
     public FilteredList<TechniqueModel> TechniqueList { get; }
     public FilteredList<QuestModel> QuestList { get; }
     public FilteredList<DemonModel> DemonList { get; }
@@ -265,6 +288,7 @@ namespace BloodSaved.ViewModels
     public ICommand SetSelectedShardRankCommand { get; private set; }
     public ICommand ItemSelectionChangedCommand { get; private set; }
     public ICommand SetSelectedItemQuantityCommand { get; private set; }
+    public ICommand UnlockVisibleAbilitiesCommand { get; private set; }
     public ICommand MasterVisibleTechniquesCommand { get; private set; }
     public ICommand CompleteVisibleQuestsCommand { get; private set; }
     public ICommand DiscoverVisibleDemonsCommand { get; private set; }
@@ -280,6 +304,7 @@ namespace BloodSaved.ViewModels
     public ObservableCollection<InventoryItemModel> Shards { get; private set; }
     public ObservableCollection<EPBGameLevel> EPBGameLevels { get; private set; }
     public ObservableCollection<FamiliarExperienceModel> FamiliarExperience { get; private set; }
+    public ObservableCollection<BloodlessAbilityModel> Abilities { get; private set; }
     public ObservableCollection<TechniqueModel> Techniques { get; private set; }
     public ObservableCollection<QuestModel> Quests { get; private set; }
     public ObservableCollection<DemonModel> Demons { get; private set; }
@@ -316,6 +341,7 @@ namespace BloodSaved.ViewModels
         _selectedItems?.ForEach(s => s.Quantity = q);
       });
 
+      UnlockVisibleAbilitiesCommand = new RelayCommand(UnlockVisibleAbilities);
       MasterVisibleTechniquesCommand = new RelayCommand(MasterVisibleTechniques);
       CompleteVisibleQuestsCommand = new RelayCommand(CompleteVisibleQuests);
       DiscoverVisibleDemonsCommand = new RelayCommand(DiscoverVisibleDemons);
@@ -326,12 +352,14 @@ namespace BloodSaved.ViewModels
       Shards = new ObservableCollection<InventoryItemModel>();
       EPBGameLevels = new ObservableCollection<EPBGameLevel>(Enum.GetValues<EPBGameLevel>());
       FamiliarExperience = new ObservableCollection<FamiliarExperienceModel>();
+      Abilities = new ObservableCollection<BloodlessAbilityModel>();
       Techniques = new ObservableCollection<TechniqueModel>();
       Quests = new ObservableCollection<QuestModel>();
       Demons = new ObservableCollection<DemonModel>();
 
       ItemList = new FilteredList<InventoryItemModel>(InventoryItems, i => i.ItemId.GetCategory() == SelectedItemCategory?.Category);
       ShardList = new FilteredList<InventoryItemModel>(Shards, s => s.ItemId.GetCategory() == SelectedShardCategory?.Category);
+      AbilityList = new FilteredList<BloodlessAbilityModel>(Abilities);
       TechniqueList = new FilteredList<TechniqueModel>(Techniques);
       QuestList = new FilteredList<QuestModel>(Quests);
       DemonList = new FilteredList<DemonModel>(Demons);
@@ -342,13 +370,14 @@ namespace BloodSaved.ViewModels
       SelectedItemCategory = ItemCategories[0];
       SelectedShardCategory = ShardCategories[0];
 
+      //the HP and MP steps are what one upgrade adds in the game, which is less for Bloodless
       MainFields =
       [
-        new(nameof(TotalCoins), "Coins", () => TotalCoins, v => TotalCoins = (int)v, increment: 100),
-        new(nameof(TotalExperience), "Experience", () => TotalExperience, v => TotalExperience = (int)v, increment: 1000),
-        new(nameof(AdditionalMaxHP), "Max HP bonus", () => AdditionalMaxHP, v => AdditionalMaxHP = v, increment: 20, maximum: () => MaxHPBonusLimit),
-        new(nameof(AdditionalMaxMP), "Max MP bonus", () => AdditionalMaxMP, v => AdditionalMaxMP = v, increment: 10, maximum: () => MaxMPBonusLimit),
-        new(nameof(AdditionalMaxBullet), "Max bullet bonus", () => AdditionalMaxBullet, v => AdditionalMaxBullet = (int)v, increment: 5, maximum: () => MaxBulletBonusLimit)
+        new(nameof(TotalCoins), "Coins", () => TotalCoins, v => TotalCoins = (int)v, increment: () => 100),
+        new(nameof(TotalExperience), "Experience", () => TotalExperience, v => TotalExperience = (int)v, increment: () => 1000),
+        new(nameof(AdditionalMaxHP), "Max HP bonus", () => AdditionalMaxHP, v => AdditionalMaxHP = v, increment: () => HasShards ? 20 : 15, maximum: () => MaxHPBonusLimit),
+        new(nameof(AdditionalMaxMP), "Max MP bonus", () => AdditionalMaxMP, v => AdditionalMaxMP = v, increment: () => HasShards ? 10 : 3, maximum: () => MaxMPBonusLimit),
+        new(nameof(AdditionalMaxBullet), "Max bullet bonus", () => AdditionalMaxBullet, v => AdditionalMaxBullet = (int)v, increment: () => 5, maximum: () => MaxBulletBonusLimit, isVisible: () => HasShards)
       ];
       RecordFields =
       [
@@ -498,6 +527,12 @@ namespace BloodSaved.ViewModels
         entry.AcceptChanges();
       }
 
+      //not in ListEntries, because their changes are already counted as changes of the materials
+      foreach (BloodlessAbilityModel ability in Abilities)
+      {
+        ability.AcceptChanges();
+      }
+
       _savedGameLevel = EPBGameLevel;
       _savedMapRooms = _saveSlot?.GetMapRooms().Where(room => room.IsDiscovered).Select(room => room.Index).ToHashSet() ?? new();
       _mapCompleted = false;
@@ -524,6 +559,14 @@ namespace BloodSaved.ViewModels
       _selectedShards = selectedShards?.Cast<InventoryItemModel>().ToList() ?? new List<InventoryItemModel>();
       ShardsSelected = _selectedShards.Any();
       SelectedShardCount = _selectedShards.Count;
+    }
+
+    private void UnlockVisibleAbilities()
+    {
+      foreach (BloodlessAbilityModel ability in AbilityList.Visible)
+      {
+        ability.IsUnlocked = true;
+      }
     }
 
     private void MasterVisibleTechniques()
@@ -565,6 +608,10 @@ namespace BloodSaved.ViewModels
         LoadErrorText = null;
         _saveSlot = SaveSlot.Load(path);
 
+        CharacterName = _saveSlot.Info.PlayerType == EPBGameModePlayer.ChildofLight
+          ? "Aurora"
+          : _saveSlot.Info.PlayerType.ToString();
+        HasShards = _saveSlot.Info.PlayerType != EPBGameModePlayer.Bloodless;
         TotalCoins = _saveSlot.Info.TotalCoins;
         TotalExperience = _saveSlot.StatusData.TotalExperience;
         //raise the limits for saves that are already above them, so the fields don't lower the value
@@ -587,6 +634,8 @@ namespace BloodSaved.ViewModels
               flagBytes: inventoryItem?.FlagBytes));
           }
         }
+
+        LoadAbilities();
 
         Shards.Clear();
         foreach (IGrouping<ItemCategory, ItemId> groupedItems in Enum.GetValues<ItemId>().Where(i => i.GetCategory() >= ItemCategory.ConjureShards).GroupBy(i => i.GetCategory()).OrderBy(g => g.Key))
@@ -631,15 +680,29 @@ namespace BloodSaved.ViewModels
           familiar.PropertyChanged += EntryChanged;
         }
 
-        if (!HasGameRecord && SelectedSection is (MainSection.Techniques or MainSection.Quests or MainSection.Demons))
+        if (!HasArchives && SelectedSection is (MainSection.Techniques or MainSection.Quests or MainSection.Demons))
         {
           SelectedSectionIndex = (int)MainSection.Stats;
+        }
+
+        if (!HasShards && SelectedSection == MainSection.Shards)
+        {
+          SelectedSectionIndex = (int)MainSection.Abilities;
+        }
+        else if (!HasInventory && SelectedSection == MainSection.Inventory)
+        {
+          SelectedSectionIndex = (int)MainSection.Stats;
+        }
+        else if (HasShards && SelectedSection == MainSection.Abilities)
+        {
+          SelectedSectionIndex = (int)MainSection.Shards;
         }
 
         LastSaveText = null;
         AcceptChanges();
         ItemList.Refresh();
         ShardList.Refresh();
+        AbilityList.Refresh();
         TechniqueList.Refresh();
         QuestList.Refresh();
         DemonList.Refresh();
@@ -688,6 +751,12 @@ namespace BloodSaved.ViewModels
         FlagBytes = InventoryFlagBytes.Copy(im.FlagBytes)
       }));
 
+      //the inventory update above can't remove items, so this removes the materials of locked abilities
+      foreach (BloodlessAbilityModel ability in Abilities.Where(a => a.IsDirty))
+      {
+        _saveSlot.SetBloodlessAbility(ability.Ability, ability.IsUnlocked);
+      }
+
       //normal shards
       _saveSlot.AddOrUpdateInventory(Shards.Where(s => s.IsDirty && s.ItemId.GetCategory() != ItemCategory.SkillShards).Select(sm => new Shard
       {
@@ -714,6 +783,20 @@ namespace BloodSaved.ViewModels
       WriteGameRecordChanges();
       WriteDemonChanges();
       WriteQuestChanges();
+    }
+
+    private void LoadAbilities()
+    {
+      Abilities.Clear();
+      if (!HasAbilities)
+      {
+        return;
+      }
+
+      foreach (BloodlessAbility ability in BloodlessAbilities.All)
+      {
+        Abilities.Add(new BloodlessAbilityModel(ability, InventoryItems.Single(i => i.ItemId == ability.Material)));
+      }
     }
 
     private void LoadGameRecord()
@@ -1009,12 +1092,14 @@ namespace BloodSaved.ViewModels
       _saveSlot = null;
       InventoryItems.Clear();
       Shards.Clear();
+      Abilities.Clear();
       Techniques.Clear();
       Quests.Clear();
       Demons.Clear();
       FamiliarExperience.Clear();
       DemonsDiscoveredCount = 0;
       HasGameRecord = false;
+      HasShards = true;
       //not disposed, for the same reason as in RefreshMapView
       Map = null;
       MapScale = DefaultMapScale;
@@ -1024,6 +1109,7 @@ namespace BloodSaved.ViewModels
       SelectedSectionIndex = (int)MainSection.Stats;
       ItemList.Reset();
       ShardList.Reset();
+      AbilityList.Reset();
       TechniqueList.Reset();
       QuestList.Reset();
       DemonList.Reset();

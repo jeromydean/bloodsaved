@@ -73,6 +73,10 @@ namespace BloodSaved.Parsing.Tests
       public const string ManyAlchemyDismantles = "941cfa4e04c43f279d4a755c48092548465a3fe4f59a5bf1d2811c9bdfd5c8c3";
       /// <summary>Late-game save with 8 hairstyle changes and 1 fairy song in its Game Record.</summary>
       public const string HairStyleChangesAndFairySong = "6013d6aa9ba9970cbb6d00eb8130170fc8ae84acac7a79f5ce585a3994ba5c3a";
+      /// <summary>New game played as Bloodless. Has no TotalExperience, unlike a new Miriam game.</summary>
+      public const string StartOfNormalBloodlessGame = "33497655c23221f56a7f90e4c9e5ab9d09b7ce52e6cc942ec3de2ef9b37e1018";
+      /// <summary>Early Bloodless save with four abilities and no weapons, shards or skills.</summary>
+      public const string BloodlessWithAbilities = "e6c21cd30768b6f01f6098fb8cd6bfb649908066287f02e4a3d13f52b7267602";
     }
 
     public static class RoundTripOk

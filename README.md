@@ -4,11 +4,14 @@ BloodSaved (Bloodstained Save Editor) — a save game editor for [Bloodstained: 
 
 ## 📖 About
 
-BloodSaved edits story-save data for Bloodstained: Ritual of the Night. Supported pages:
+BloodSaved edits story-save data for Bloodstained: Ritual of the Night. Story saves played as **Miriam** and **Bloodless** are supported. Saves played as Zangetsu or Aurora have not been tested.
+
+Supported pages:
 
 - 📊 **Stats** — coins, experience, difficulty (Normal / Hard / Nightmare), max HP / MP / bullet bonuses, familiar experience, and archive counters from the in-game **Game Record** and **PC Record** (kills, room entries, quests, alchemy crafts, items disassembled, hairstyle changes, fairy songs, treasure boxes, unique familiars summoned, and more)
 - 🎒 **Inventory** — set quantities for items across all categories (weapons, gear, food, materials, books, keys, etc.)
 - 💎 **Shards** — set shard grade and rank, including skill shards
+- 🩸 **Abilities** — for saves played as Bloodless: unlock or remove individual abilities and stat upgrades, or unlock all the ones shown. This page replaces **Inventory** and **Shards** for those saves
 - ⚔️ **Techniques** — mark individual techniques, or all the ones shown, as mastered; the editor applies the native in-game use counts, experience values, and codex entries needed for Archives listing and mastery
 - 📜 **Quests** — mark individual quests, or all the ones shown, as completed, including the related quest, grave, event-listener, and scenario-flag data needed for quest names and Archives completion
 - 😈 **Demons** — mark individual demon archive entries, or all the ones shown, as discovered, including known internal alias keys and shard-name archive entries
@@ -20,6 +23,8 @@ The UI is built with [Avalonia](https://avaloniaui.net/) 12. Save parsing lives 
 
 Saves from the PC (Steam / GOG) and PS4 versions have been tested. PS4 saves were exported with Apollo or Save Wizard before editing.
 
+Bloodless saves have an **Abilities** page instead of **Inventory** and **Shards**, because the game stores Bloodless's abilities and stat upgrades as materials in the inventory. Pages that don't apply to Bloodless (**Techniques**, **Quests** and **Demons**) are hidden, and so are the bullet bonus, Game Record and familiar experience on the **Stats** page.
+
 ## ⬇️ Download
 
 Pre-built releases are published on GitHub:
@@ -29,7 +34,7 @@ https://github.com/jeromydean/bloodsaved/releases
 ## 🎮 Usage
 
 1. Open a **story** save file (`Story_Slot*.sav`). System saves and classic-mode variants are not supported.
-2. Edit values on the **Stats**, **Inventory**, **Shards**, **Techniques**, **Quests**, **Demons**, or **Map** pages, listed in the sidebar. The sidebar also counts your unsaved changes.
+2. Edit values on the **Stats**, **Inventory** and **Shards** (or **Abilities** for Bloodless), **Techniques**, **Quests**, **Demons**, or **Map** pages, listed in the sidebar. The sidebar also counts your unsaved changes.
 3. Use **Save** in the sidebar to write changes back to the same file, or **Save as** to choose a new file name and save an encrypted or decrypted copy. **Revert** undoes everything since the last save.
 
 ### 💾 Save file locations (PC)
@@ -48,7 +53,7 @@ Back up your save before editing.
 - On the **Techniques** page, check a technique to master it, or use **Master all shown** to master everything in the current list. The editor writes the correct progress data so techniques appear in Archives and register as mastered in-game.
 - On the **Quests** page, check a quest to complete it, or use **Complete all shown** to complete everything in the current list. This also updates the supporting save sections that control quest visibility and completion state.
 - On the **Demons** page, check a demon to discover it, or use **Discover all shown** to discover everything in the current list. Discovering demons also unlocks associated shard names in Archives when the shard mapping is known.
-- On the **Stats** page, **Max HP bonus**, **Max MP bonus** and **Max bullet bonus** are added to the character's base values. Each in-game upgrade adds 20 HP, 10 MP or 5 bullets. The game caps total max HP and max MP at 9999 and bullet capacity at 999, so the bullet bonus stops at 970.
+- On the **Stats** page, **Max HP bonus**, **Max MP bonus** and **Max bullet bonus** are added to the character's base values. Each in-game upgrade adds 20 HP, 10 MP or 5 bullets, or 15 HP or 3 MP for Bloodless. The game caps total max HP and max MP at 9999 and bullet capacity at 999, so the bullet bonus stops at 970.
 - On the **Stats** page, **Unique familiars** is capped at 11 (the number of familiar shard types in the game).
 - On the **Stats** page, **Hairstyle Changes** and **Fairy Songs** can be set up to 999.
 - On the **Map** page, use **Discover whole map** to mark every room as visited, then save. Ctrl+mouse wheel zooms and click-and-drag pans.

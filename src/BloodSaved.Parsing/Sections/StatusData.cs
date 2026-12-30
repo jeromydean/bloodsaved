@@ -43,6 +43,7 @@ namespace BloodSaved.Parsing.Sections
     //StatusData - name='EquipSpecialAttributeBuffMaxHP', type='FloatProperty'
     //StatusData - name='EquipSpecialAttributeBuffMaxMP', type='FloatProperty'
 
+    //a new Bloodless game leaves this out of the save while it is 0, a new Miriam game writes the 0
     public int TotalExperience
     {
       get;
@@ -165,6 +166,7 @@ namespace BloodSaved.Parsing.Sections
           });
         }
 
+        AddMissingSection("TotalExperience", SaveConstants.IntProperty, TotalExperience != 0);
         AddMissingSection("AdditionalMaxHP", SaveConstants.FloatProperty, AdditionalMaxHP != 0f);
         AddMissingSection("AdditionalMaxMP", SaveConstants.FloatProperty, AdditionalMaxMP != 0f);
         AddMissingSection("AdditionalMaxBullet", SaveConstants.IntProperty, AdditionalMaxBullet != 0);

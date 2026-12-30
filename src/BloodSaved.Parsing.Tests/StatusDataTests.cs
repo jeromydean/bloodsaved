@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace BloodSaved.Parsing.Tests
 {
   public class StatusDataTests
@@ -56,7 +58,8 @@ namespace BloodSaved.Parsing.Tests
       //a real save that has all three properties, so the game wrote them in its own order
       SaveSlot withValues = SaveSlot.Load(TestSavePaths.Story(TestSavePaths.StorySaves.DenOfBehemoths));
       byte[] expected = withValues.StatusData.Serialize();
-      byte[] stripped = RemoveAdditionalMaxValues(expected);
+      //the three properties are next to each other, followed by InitializedExtraMode
+      byte[] stripped = RemoveProperties(expected, "AdditionalMaxHP", "InitializedExtraMode");
 
       Sections.StatusData statusData = Sections.StatusData.Deserialize(new Models.SaveSection { Data = stripped });
       Assert.Equal(0f, statusData.AdditionalMaxHP);
@@ -67,6 +70,23 @@ namespace BloodSaved.Parsing.Tests
       statusData.AdditionalMaxBullet = 85;
       statusData.AdditionalMaxMP = 180f;
       statusData.AdditionalMaxHP = 500f;
+
+      Assert.Equal(expected, statusData.Serialize());
+    }
+
+    [Fact]
+    public void AddingMissingExperienceMatchesGameLayout()
+    {
+      //a Bloodless save has no such property until the character earns experience
+      SaveSlot withValue = SaveSlot.Load(TestSavePaths.Story(TestSavePaths.StorySaves.DenOfBehemoths));
+      byte[] expected = withValue.StatusData.Serialize();
+      byte[] stripped = RemoveProperties(expected, "TotalExperience", "FamiliarTotalExperience");
+
+      Sections.StatusData statusData = Sections.StatusData.Deserialize(new Models.SaveSection { Data = stripped });
+      Assert.Equal(0, statusData.TotalExperience);
+      Assert.Equal(stripped, statusData.Serialize());
+
+      statusData.TotalExperience = withValue.StatusData.TotalExperience;
 
       Assert.Equal(expected, statusData.Serialize());
     }
@@ -90,11 +110,11 @@ namespace BloodSaved.Parsing.Tests
       return data.AsSpan(0, 4).SequenceEqual("GVAS"u8) ? data : SaveSlot.Crypt(data);
     }
 
-    private static byte[] RemoveAdditionalMaxValues(byte[] section)
+    /// <summary>Removes the properties from <paramref name="first"/> up to, but not including, <paramref name="next"/>.</summary>
+    private static byte[] RemoveProperties(byte[] section, string first, string next)
     {
-      //the three properties are next to each other, followed by InitializedExtraMode
-      int start = section.AsSpan().IndexOf("AdditionalMaxHP\0"u8) - 4;
-      int end = section.AsSpan().IndexOf("InitializedExtraMode\0"u8) - 4;
+      int start = section.AsSpan().IndexOf(Encoding.UTF8.GetBytes($"{first}\0")) - 4;
+      int end = section.AsSpan().IndexOf(Encoding.UTF8.GetBytes($"{next}\0")) - 4;
       byte[] stripped = [.. section[..start], .. section[end..]];
 
       //header: name, type, length (int32), 4 null bytes, element type, 1 null byte, count (int32)

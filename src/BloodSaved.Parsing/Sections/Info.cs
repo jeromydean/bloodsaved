@@ -59,6 +59,13 @@ namespace BloodSaved.Parsing.Sections
       set;
     }
 
+    /// <summary>The character being played. Normal Miriam saves leave the property out, so Miriam is the default.</summary>
+    public EPBGameModePlayer PlayerType
+    {
+      get;
+      private set;
+    }
+
     public Info()
     {
       _saveSections = new List<SaveSection>();
@@ -113,8 +120,15 @@ namespace BloodSaved.Parsing.Sections
               case "FloatProperty":
                 saveReader.ReadFloatProperty(name);
                 break;
-              case "ByteProperty":
+              //the values of these two are read above, as if they were properties of their own
+              case SaveConstants.ByteProperty when name is "GameLevel" or "GameModeType":
                 saveReader.ReadByteProperty(name);
+                break;
+              case SaveConstants.ByteProperty when string.Equals(name, SaveConstants.PlayerType, StringComparison.Ordinal):
+                info.PlayerType = saveReader.ReadEnumByteProperty<EPBGameModePlayer>(name);
+                break;
+              case SaveConstants.ByteProperty:
+                saveReader.SkipByteProperty(name);
                 break;
               case "BoolProperty":
                 saveReader.ReadBoolProperty(name);

@@ -254,8 +254,7 @@ namespace BloodSaved.Parsing
 
       int strPropertyLength = ReadInt32();
       VerifyNullPadBytes(5);
-      int stringLength = ReadInt32();
-      return Encoding.UTF8.GetString(ReadBytes(stringLength)).TrimEnd('\0');
+      return ReadLengthPrefixedString();
     }
 
     public void ReadEnumProperty(string propertyName, out string enumType, out string enumValue)
@@ -389,6 +388,51 @@ namespace BloodSaved.Parsing
       }
 
       return values;
+    }
+
+    /// <summary>Skips a byte property including its value, which <see cref="ReadByteProperty"/> leaves unread.</summary>
+    public void SkipByteProperty(string propertyName)
+    {
+      ReadBytePropertyTag(propertyName, out _, out int length);
+      Skip(length);
+    }
+
+    /// <summary>Reads a byte property that holds a value of an enum with the same names as in the game.</summary>
+    public TEnum ReadEnumByteProperty<TEnum>(string propertyName)
+      where TEnum : struct, Enum
+    {
+      string expectedEnumType = typeof(TEnum).Name;
+      ReadBytePropertyTag(propertyName, out string enumType, out int length);
+      if (!string.Equals(enumType, expectedEnumType, StringComparison.Ordinal))
+      {
+        throw new InvalidDataException($"{propertyName} enum type of '{enumType}' is not correct, expected {expectedEnumType}.");
+      }
+
+      long valueOffset = CurrentPosition;
+      string value = ReadLengthPrefixedString();
+      if (CurrentPosition - valueOffset != length)
+      {
+        throw new InvalidDataException($"{propertyName} has invalid length specified, specified={length}, actual={CurrentPosition - valueOffset}.");
+      }
+
+      string prefix = $"{expectedEnumType}::";
+      string? name = Enum.GetNames<TEnum>().SingleOrDefault(name => string.Equals($"{prefix}{name}", value, StringComparison.Ordinal));
+      if (name == null)
+      {
+        throw new InvalidDataException($"Expected a {propertyName} value of {prefix}{{{string.Join(", ", Enum.GetNames<TEnum>())}}} but read '{value}'.");
+      }
+
+      return Enum.Parse<TEnum>(name);
+    }
+
+    private void ReadBytePropertyTag(string propertyName, out string enumType, out int length)
+    {
+      VerifyAndReadLengthPrefixedString(propertyName);
+      VerifyAndReadLengthPrefixedString(SaveConstants.ByteProperty);
+      length = ReadInt32();
+      VerifyNullPadBytes(4);
+      enumType = ReadLengthPrefixedString();
+      VerifyNullPadBytes(1);
     }
 
     public byte[] ReadByteProperty(string propertyName)

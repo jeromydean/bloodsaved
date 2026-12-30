@@ -606,6 +606,27 @@ namespace BloodSaved.Parsing
       }
     }
 
+    /// <summary>
+    /// Unlocks or removes an ability of Bloodless by adding or removing its material. An ability that is
+    /// already unlocked keeps its item as it is.
+    /// </summary>
+    public void SetBloodlessAbility(BloodlessAbility ability, bool isUnlocked)
+    {
+      if (Info.PlayerType != EPBGameModePlayer.Bloodless)
+      {
+        throw new InvalidOperationException($"Only saves played as Bloodless have these abilities, but this one is played as {Info.PlayerType}.");
+      }
+
+      if (!isUnlocked)
+      {
+        Inventory.Items.RemoveAll(item => item.ItemId == ability.Material);
+      }
+      else if (!Inventory.Items.Any(item => item.ItemId == ability.Material && item.Quantity > 0))
+      {
+        AddOrUpdateInventory(new InventoryItem { ItemId = ability.Material, Quantity = 1 });
+      }
+    }
+
     private void ApplyInventoryItemUpdate(InventoryItem item)
     {
       InventoryItem? existingItem = Inventory.Items.SingleOrDefault(i => i.ItemId == item.ItemId);
