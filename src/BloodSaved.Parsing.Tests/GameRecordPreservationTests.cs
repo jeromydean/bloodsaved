@@ -32,7 +32,7 @@ namespace BloodSaved.Parsing.Tests
       foreach (object[] fixture in StoryFixtures.Representative)
       {
         SaveSlot saveSlot = SaveTestHelper.LoadStory((string)fixture[0]);
-        List<RawProperty> before = RawSave.ParsePropertyList(saveSlot.GameRecord.Serialize());
+        List<RawProperty> before = RawSave.ParsePropertyList(saveSlot.GameRecord!.Serialize());
 
         property.SetValue(saveSlot.GameRecord, 54321);
         byte[] serialized = saveSlot.GameRecord.Serialize();

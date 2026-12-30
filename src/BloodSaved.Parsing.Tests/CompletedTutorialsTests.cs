@@ -9,11 +9,11 @@ namespace BloodSaved.Parsing.Tests
     public void AddedTutorialPersistsThroughSave()
     {
       SaveSlot saveSlot = SaveTestHelper.LoadStory(TestSavePaths.StorySaves.DenOfBehemoths);
-      string[] before = [.. saveSlot.CompletedTutorials.Tutorials];
+      string[] before = [.. saveSlot.CompletedTutorials!.Tutorials];
       Assert.NotEmpty(before);
       saveSlot.CompletedTutorials.Tutorials.Add("TestTutorial");
 
-      Assert.Equal([.. before, "TestTutorial"], SaveTestHelper.Reload(saveSlot).CompletedTutorials.Tutorials);
+      Assert.Equal([.. before, "TestTutorial"], SaveTestHelper.Reload(saveSlot).CompletedTutorials!.Tutorials);
     }
 
     [Fact]

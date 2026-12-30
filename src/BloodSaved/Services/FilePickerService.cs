@@ -17,10 +17,10 @@ namespace BloodSaved.Services
       string? suggestedStartLocation = null,
       IEnumerable<FilePickerFileType>? filters = null)
     {
-      if (Application.Current.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopApp
+      if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopApp
         && desktopApp.MainWindow is not null)
       {
-        TopLevel topLevel = TopLevel.GetTopLevel(desktopApp.MainWindow);
+        TopLevel topLevel = desktopApp.MainWindow;
 
         IStorageFolder? startLocation = null;
         if (!string.IsNullOrEmpty(suggestedStartLocation)
@@ -48,10 +48,10 @@ namespace BloodSaved.Services
       string? suggestedStartLocation = null,
       IEnumerable<FilePickerFileType>? filters = null)
     {
-      if (Application.Current.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopApp
+      if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopApp
         && desktopApp.MainWindow is not null)
       {
-        TopLevel topLevel = TopLevel.GetTopLevel(desktopApp.MainWindow);
+        TopLevel topLevel = desktopApp.MainWindow;
 
         IStorageFolder? startLocation = null;
         if (!string.IsNullOrEmpty(suggestedStartLocation)

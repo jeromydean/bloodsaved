@@ -59,7 +59,7 @@ namespace BloodSaved.Parsing.Tests
     [MemberData(nameof(StoryFixtures.Representative), MemberType = typeof(StoryFixtures))]
     public void EditingATechniqueChangesOnlyGameRecord(string sha256Hex)
     {
-      AssertChangesOnly(sha256Hex, saveSlot => saveSlot.GameRecord.SetArtsUseCount(ArtsId.Parry, 99), "GameRecord");
+      AssertChangesOnly(sha256Hex, saveSlot => saveSlot.GameRecord!.SetArtsUseCount(ArtsId.Parry, 99), "GameRecord");
     }
 
     [Theory]

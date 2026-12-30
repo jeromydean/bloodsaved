@@ -66,27 +66,27 @@ namespace BloodSaved.Parsing.Tests
       SaveSlot saveSlot = SaveTestHelper.LoadStory(sha256Hex);
       foreach (ArtsId artsId in techniques)
       {
-        saveSlot.GameRecord.SetArtsMastered(artsId, mastered: true);
+        saveSlot.GameRecord!.SetArtsMastered(artsId, mastered: true);
       }
 
       SaveSlot mastered = SaveTestHelper.Reload(saveSlot);
 
       Assert.All(techniques, artsId =>
       {
-        Assert.True(mastered.GameRecord.IsArtsMastered(artsId));
+        Assert.True(mastered.GameRecord!.IsArtsMastered(artsId));
         Assert.True(mastered.GameRecord.GetArtsCodexOpenCount(artsId) >= 1);
         Assert.True(mastered.GameRecord.GetArtsCodexOpenCounts().ContainsKey(artsId));
       });
 
       foreach (ArtsId artsId in techniques)
       {
-        mastered.GameRecord.SetArtsMastered(artsId, mastered: false);
+        mastered.GameRecord!.SetArtsMastered(artsId, mastered: false);
       }
 
       SaveSlot undone = SaveTestHelper.Reload(mastered);
       Assert.All(techniques, artsId =>
       {
-        Assert.False(undone.GameRecord.IsArtsMastered(artsId));
+        Assert.False(undone.GameRecord!.IsArtsMastered(artsId));
         Assert.Equal(0, undone.GameRecord.GetArtsUseCount(artsId));
         Assert.Equal(0, undone.GameRecord.GetArtsExperience(artsId));
       });
@@ -98,7 +98,7 @@ namespace BloodSaved.Parsing.Tests
       SaveSlot saveSlot = SaveTestHelper.LoadStory(TestSavePaths.StorySaves.DenOfBehemoths);
       GameRecordSnapshot before = new(saveSlot);
 
-      saveSlot.GameRecord.SetArtsUseCount(TechniqueCommandSlot.Parry, 11);
+      saveSlot.GameRecord!.SetArtsUseCount(TechniqueCommandSlot.Parry, 11);
       saveSlot.GameRecord.SetArtsExperience(TechniqueCommandSlot.Parry, 22);
       saveSlot.GameRecord.SetArtsUseCount(TechniqueCommandSlot.ThrowWeapon, 33);
       saveSlot.GameRecord.SetArtsExperience(TechniqueCommandSlot.ThrowWeapon, 44);
@@ -120,18 +120,18 @@ namespace BloodSaved.Parsing.Tests
     public void ArchiveEntryCanBeRemovedAndTheRemovalPersists()
     {
       SaveSlot saveSlot = SaveTestHelper.LoadStory(TestSavePaths.StorySaves.NativeAllQuestsComplete);
-      saveSlot.GameRecord.SetArtsCodexOpenCount(ArtsId.Parry, 3);
+      saveSlot.GameRecord!.SetArtsCodexOpenCount(ArtsId.Parry, 3);
       SaveSlot withEntry = SaveTestHelper.Reload(saveSlot);
-      Assert.Equal(3, withEntry.GameRecord.GetArtsCodexOpenCount(ArtsId.Parry));
+      Assert.Equal(3, withEntry.GameRecord!.GetArtsCodexOpenCount(ArtsId.Parry));
 
       withEntry.GameRecord.SetArtsCodexOpenCount(ArtsId.Parry, 0);
 
-      Assert.DoesNotContain(ArtsId.Parry.GetArtsIdKey(), SaveTestHelper.Reload(withEntry).GameRecord.TotalBookshelfDiary.Keys);
+      Assert.DoesNotContain(ArtsId.Parry.GetArtsIdKey(), SaveTestHelper.Reload(withEntry).GameRecord!.TotalBookshelfDiary.Keys);
     }
 
     private sealed class GameRecordSnapshot(SaveSlot saveSlot)
     {
-      public int[] Use { get; } = [.. saveSlot.GameRecord.PcInfo.ArtsUseNum];
+      public int[] Use { get; } = [.. saveSlot.GameRecord!.PcInfo.ArtsUseNum];
       public int[] Experience { get; } = [.. saveSlot.GameRecord.PcInfo.ArtsExperience];
     }
   }

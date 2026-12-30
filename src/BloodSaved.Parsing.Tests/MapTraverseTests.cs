@@ -11,12 +11,12 @@ namespace BloodSaved.Parsing.Tests
       SaveSlot after = SaveSlot.Load(TestSavePaths.Story(TestSavePaths.StorySaves.AfterArvantvilleWarpRoomEntry));
 
       Assert.DoesNotContain(before.m_RoomInfo!.Rooms, room => room.RoomName == "m02VIL_1100");
-      Assert.DoesNotContain("m02VIL_1100", before.GameRecord.TotalRoomIn.Keys);
+      Assert.DoesNotContain("m02VIL_1100", before.GameRecord!.TotalRoomIn.Keys);
 
       Assert.Contains(after.m_RoomInfo!.Rooms, room => room.RoomName == "m02VIL_1100" && room.IsCompleted);
-      Assert.Equal(1, after.GameRecord.TotalRoomIn["m02VIL_1100"]);
-      Assert.False(before.ScenarioFlags.Flags[7258]);
-      Assert.True(after.ScenarioFlags.Flags[7258]);
+      Assert.Equal(1, after.GameRecord!.TotalRoomIn["m02VIL_1100"]);
+      Assert.False(before.ScenarioFlags!.Flags[7258]);
+      Assert.True(after.ScenarioFlags!.Flags[7258]);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ namespace BloodSaved.Parsing.Tests
       HashSet<string> completedRoomInfo = completed.m_RoomInfo!.Rooms
         .Select(room => room.RoomName)
         .ToHashSet(StringComparer.Ordinal);
-      HashSet<string> completedRoomIn = completed.GameRecord.TotalRoomIn.Keys.ToHashSet(StringComparer.Ordinal);
+      HashSet<string> completedRoomIn = completed.GameRecord!.TotalRoomIn.Keys.ToHashSet(StringComparer.Ordinal);
 
       Assert.Equal(16, observedWarpRooms.Length);
       Assert.Contains("m11UGD_1101", observedWarpRooms);
@@ -139,7 +139,7 @@ namespace BloodSaved.Parsing.Tests
       SaveSlot saveSlot = SaveSlot.Load(savePath);
 
       Assert.Null(saveSlot.VisitedArea);
-      Assert.Empty(saveSlot.GameRecord.TotalRoomIn);
+      Assert.Empty(saveSlot.GameRecord!.TotalRoomIn);
 
       saveSlot.SetMapFullyDiscovered();
 
@@ -182,7 +182,7 @@ namespace BloodSaved.Parsing.Tests
         Assert.All(reloaded.m_RoomInfo.Rooms, room => Assert.True(room.IsCompleted));
         Assert.NotNull(reloaded.VisitedArea);
         Assert.Equal(BloodSaved.Parsing.Sections.VisitedArea.CompleteMapAreas, reloaded.VisitedArea.Areas);
-        Assert.Equal(416, reloaded.GameRecord.TotalRoomIn.Count);
+        Assert.Equal(416, reloaded.GameRecord!.TotalRoomIn.Count);
         Assert.Equal(1, reloaded.GameRecord.TotalRoomIn["m02VIL"]);
         Assert.Equal(1, reloaded.GameRecord.TotalRoomIn["m02VIL_1100"]);
         Assert.Equal(1, reloaded.GameRecord.TotalRoomIn["m11UGD_1101"]);
@@ -244,7 +244,10 @@ namespace BloodSaved.Parsing.Tests
       }
       finally
       {
-        if (File.Exists(tempPath)) File.Delete(tempPath);
+        if (File.Exists(tempPath))
+        {
+          File.Delete(tempPath);
+        }
       }
     }
 
@@ -272,7 +275,10 @@ namespace BloodSaved.Parsing.Tests
       int[] selected = Enumerable.Range(0, before.Length).Where(index => before[index] != 0).Take(3).ToArray();
       Assert.Equal(3, selected.Length);
 
-      foreach (int index in selected) saveSlot.SetMapRoomDiscovered(index, false);
+      foreach (int index in selected)
+      {
+        saveSlot.SetMapRoomDiscovered(index, false);
+      }
 
       Assert.Equal(1553 - selected.Length, saveSlot.GetTraversedRoomCount());
       for (int i = 0; i < before.Length; i++)
@@ -287,12 +293,18 @@ namespace BloodSaved.Parsing.Tests
         SaveSlot reloaded = SaveSlot.Load(tempPath);
         Assert.Equal(saveSlot.GetTraversedRoomCount(), reloaded.GetTraversedRoomCount());
         Assert.Equal(saveSlot.m_Traverse.TraverseData, reloaded.m_Traverse.TraverseData);
-        foreach (int index in selected) reloaded.SetMapRoomDiscovered(index, true);
+        foreach (int index in selected)
+        {
+          reloaded.SetMapRoomDiscovered(index, true);
+        }
         Assert.Equal(before, reloaded.m_Traverse.TraverseData);
       }
       finally
       {
-        if (File.Exists(tempPath)) File.Delete(tempPath);
+        if (File.Exists(tempPath))
+        {
+          File.Delete(tempPath);
+        }
       }
     }
 

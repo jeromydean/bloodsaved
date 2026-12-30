@@ -8,8 +8,8 @@ namespace BloodSaved.Parsing.Extensions
   {
     public static string GetDescription(this EPBGameLevel level)
     {
-      FieldInfo? fieldInfo = typeof(EPBGameLevel).GetField(Enum.GetName(level));
-      DescriptionAttribute? descriptionAttribute = fieldInfo.GetCustomAttribute<DescriptionAttribute>();
+      FieldInfo? fieldInfo = typeof(EPBGameLevel).GetField(Enum.GetName(level)!);
+      DescriptionAttribute? descriptionAttribute = fieldInfo!.GetCustomAttribute<DescriptionAttribute>();
 
       return descriptionAttribute?.Description ?? level.ToString();
     }

@@ -41,7 +41,7 @@ namespace BloodSaved.Parsing.Sections
       set;
     }
 
-    public string SlotName
+    public string? SlotName
     {
       get;
       private set;

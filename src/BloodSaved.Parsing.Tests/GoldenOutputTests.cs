@@ -69,12 +69,12 @@ namespace BloodSaved.Parsing.Tests
           saveSlot.CompleteAllQuests();
           break;
         case "AllDemons":
-          saveSlot.GameRecord.SetAllDemonsDiscovered();
+          saveSlot.GameRecord!.SetAllDemonsDiscovered();
           break;
         case "AllTechniques":
           foreach (ArtsId artsId in Enum.GetValues<ArtsId>().Where(artsId => artsId.HasMastery()))
           {
-            saveSlot.GameRecord.SetArtsMastered(artsId, mastered: true);
+            saveSlot.GameRecord!.SetArtsMastered(artsId, mastered: true);
           }
 
           break;

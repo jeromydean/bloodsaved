@@ -8,8 +8,8 @@ namespace BloodSaved.Parsing.Extensions
   {
     public static string GetDescription(this ItemCategory itemCategory)
     {
-      FieldInfo? itemCategoryFieldInfo = typeof(ItemCategory).GetField(Enum.GetName(itemCategory));
-      DescriptionAttribute? descriptionAttribute = itemCategoryFieldInfo.GetCustomAttribute<DescriptionAttribute>();
+      FieldInfo? itemCategoryFieldInfo = typeof(ItemCategory).GetField(Enum.GetName(itemCategory)!);
+      DescriptionAttribute? descriptionAttribute = itemCategoryFieldInfo!.GetCustomAttribute<DescriptionAttribute>();
 
       return descriptionAttribute?.Description ?? itemCategory.ToString();
     }

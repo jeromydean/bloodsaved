@@ -170,15 +170,15 @@ namespace BloodSaved.Parsing.Tests
         saveSlot.Save(tempPath);
 
         SaveSlot reloaded = SaveSlot.Load(tempPath);
-        Assert.Equal(59, reloaded.QuestData.Done.Count);
+        Assert.Equal(59, reloaded.QuestData!.Done.Count);
         Assert.Empty(reloaded.QuestData.Accepted);
-        Assert.Equal(13, reloaded.GraveManager.Graves.Count);
-        Assert.True(reloaded.EventListenerManager.FlagArray[1]);
+        Assert.Equal(13, reloaded.GraveManager!.Graves.Count);
+        Assert.True(reloaded.EventListenerManager!.FlagArray[1]);
         Assert.Equal(1, reloaded.EventListenerManager.IntArray[10]);
         Assert.Equal(1, reloaded.EventListenerManager.IntArray[13]);
         Assert.Equal(1, reloaded.EventListenerManager.IntArray[21]);
-        Assert.All(QuestArchiveFlagIndexes.All, flagIndex => Assert.True(reloaded.ScenarioFlags.Flags[flagIndex], flagIndex.ToString()));
-        Assert.Equal(59, reloaded.GameRecord.QuestClearCount);
+        Assert.All(QuestArchiveFlagIndexes.All, flagIndex => Assert.True(reloaded.ScenarioFlags!.Flags[flagIndex], flagIndex.ToString()));
+        Assert.Equal(59, reloaded.GameRecord!.QuestClearCount);
       }
       finally
       {
@@ -211,13 +211,13 @@ namespace BloodSaved.Parsing.Tests
         saveSlot.Save(tempPath);
 
         SaveSlot reloaded = SaveSlot.Load(tempPath);
-        Assert.Equal(new[] { "Quest_Enemy01", "Quest_Memento01", "Quest_Catering01" }, reloaded.QuestData.Done);
-        Assert.Equal(new[] { "Quest_Memento01" }, reloaded.GraveManager.Graves);
-        Assert.True(reloaded.ScenarioFlags.Flags[QuestArchiveFlagIndexes.GetQuestArchiveFlagIndex("Quest_Enemy01")]);
+        Assert.Equal(new[] { "Quest_Enemy01", "Quest_Memento01", "Quest_Catering01" }, reloaded.QuestData!.Done);
+        Assert.Equal(new[] { "Quest_Memento01" }, reloaded.GraveManager!.Graves);
+        Assert.True(reloaded.ScenarioFlags!.Flags[QuestArchiveFlagIndexes.GetQuestArchiveFlagIndex("Quest_Enemy01")]);
         Assert.True(reloaded.ScenarioFlags.Flags[QuestArchiveFlagIndexes.GetQuestArchiveFlagIndex("Quest_Memento01")]);
         Assert.True(reloaded.ScenarioFlags.Flags[QuestArchiveFlagIndexes.GetQuestArchiveFlagIndex("Quest_Catering01")]);
         Assert.False(reloaded.ScenarioFlags.Flags[QuestArchiveFlagIndexes.GetQuestArchiveFlagIndex("Quest_Enemy02")]);
-        Assert.Equal(3, reloaded.GameRecord.QuestClearCount);
+        Assert.Equal(3, reloaded.GameRecord!.QuestClearCount);
       }
       finally
       {

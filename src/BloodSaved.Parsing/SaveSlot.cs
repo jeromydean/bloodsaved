@@ -24,16 +24,18 @@ namespace BloodSaved.Parsing
       SaveConstants.ScenarioFlags
     ];
 
-    private Header _header;
-    private string _saveClassName;
+    //the members set to null! are always set by Load, which is the only way to get an instance
+    private Header _header = null!;
+    private string _saveClassName = null!;
     private List<SaveSection> _saveSections;
     private bool _isEncrypted = false;
-    private byte[] _checksum;
+    private byte[] _checksum = null!;
     private bool _validChecksum = false;
     private bool _traverseSectionDirty;
 
 
-    public CompletedTutorials CompletedTutorials
+    /// <summary>Null when the save lacks this section, as early-game saves do.</summary>
+    public CompletedTutorials? CompletedTutorials
     {
       get;
       private set;
@@ -43,27 +45,28 @@ namespace BloodSaved.Parsing
     {
       get;
       private set;
-    }
+    } = null!;
 
     public Info Info
     {
       get;
       private set;
-    }
+    } = null!;
 
     public InventoryData Inventory
     {
       get;
       private set;
-    }
+    } = null!;
 
     public ShardPossession ShardPossession
     {
       get;
       private set;
-    }
+    } = null!;
 
-    public m_RoomInfo m_RoomInfo
+    /// <summary>Null when the save lacks this section, as early-game saves do.</summary>
+    public m_RoomInfo? m_RoomInfo
     {
       get;
       private set;
@@ -73,39 +76,45 @@ namespace BloodSaved.Parsing
     {
       get;
       private set;
-    }
+    } = null!;
 
-    public VisitedArea VisitedArea
+    /// <summary>Null when the save lacks this section, as early-game saves do.</summary>
+    public VisitedArea? VisitedArea
     {
       get;
       private set;
     }
 
-    public GameRecord GameRecord
+    /// <summary>Null when the save lacks this section, as early-game saves do.</summary>
+    public GameRecord? GameRecord
     {
       get;
       private set;
     }
 
-    public GraveManager GraveManager
+    /// <summary>Null when the save lacks this section, as early-game saves do.</summary>
+    public GraveManager? GraveManager
     {
       get;
       private set;
     }
 
-    public EventListenerManager EventListenerManager
+    /// <summary>Null when the save lacks this section, as early-game saves do.</summary>
+    public EventListenerManager? EventListenerManager
     {
       get;
       private set;
     }
 
-    public QuestData QuestData
+    /// <summary>Null when the save lacks this section, as early-game saves do.</summary>
+    public QuestData? QuestData
     {
       get;
       private set;
     }
 
-    public ScenarioFlags ScenarioFlags
+    /// <summary>Null when the save lacks this section, as early-game saves do.</summary>
+    public ScenarioFlags? ScenarioFlags
     {
       get;
       private set;
@@ -126,7 +135,6 @@ namespace BloodSaved.Parsing
       int minXRoom = 2;
       int maxXRoom = 119;
       int minYRoom = 22;
-      int maxYRoom = 70;
 
       int mapWidth = minXRoom + maxXRoom + 1;
 
@@ -386,7 +394,7 @@ namespace BloodSaved.Parsing
     public void Save(Stream stream,
       bool? forceEncryption = null)
     {
-      byte[] savedata = null;
+      byte[] savedata;
       using (SaveWriter writer = new SaveWriter())
       {
         HashSet<string> presentSections = _saveSections
@@ -407,7 +415,7 @@ namespace BloodSaved.Parsing
               writer.Write(StatusData.Serialize());
               break;
             case SaveConstants.CompletedTutorials:
-              writer.Write(CompletedTutorials.Serialize());
+              writer.Write(CompletedTutorials!.Serialize());
               break;
             case SaveConstants.InventoryData:
               writer.Write(Inventory.Serialize());
@@ -416,7 +424,7 @@ namespace BloodSaved.Parsing
               writer.Write(ShardPossession.Serialize());
               break;
             case SaveConstants.GameRecord:
-              writer.Write(GameRecord.Serialize());
+              writer.Write(GameRecord!.Serialize());
               break;
             case "m_Traverse":
               writer.Write(_traverseSectionDirty ? m_Traverse.Serialize() : section.Data);

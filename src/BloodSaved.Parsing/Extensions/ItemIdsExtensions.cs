@@ -23,8 +23,8 @@ namespace BloodSaved.Parsing.Extensions
 
     public static ItemCategory GetCategory(this ItemId itemId)
     {
-      ItemCategoryAttribute itemCategoriesAttribute = itemId.GetAttribute<ItemCategoryAttribute>();
-      return itemCategoriesAttribute.Category;
+      ItemCategoryAttribute? itemCategoriesAttribute = itemId.GetAttribute<ItemCategoryAttribute>();
+      return itemCategoriesAttribute!.Category;
     }
 
     public static string GetDescription(this ItemId itemId)
@@ -47,8 +47,8 @@ namespace BloodSaved.Parsing.Extensions
     private static TAttribute? GetAttribute<TAttribute>(this ItemId itemId)
       where TAttribute : Attribute
     {
-      FieldInfo? itemIdFieldInfo = typeof(ItemId).GetField(Enum.GetName(itemId));
-      return itemIdFieldInfo.GetCustomAttribute<TAttribute>();
+      FieldInfo? itemIdFieldInfo = typeof(ItemId).GetField(Enum.GetName(itemId)!);
+      return itemIdFieldInfo!.GetCustomAttribute<TAttribute>();
     }
   }
 }

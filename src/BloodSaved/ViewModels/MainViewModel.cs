@@ -59,7 +59,7 @@ namespace BloodSaved.ViewModels
     private bool _summaryRefreshPending;
 
     [ObservableProperty]
-    private string _loadErrorText;
+    private string? _loadErrorText;
 
     [ObservableProperty]
     private SKPicture? _map;
@@ -303,17 +303,17 @@ namespace BloodSaved.ViewModels
       ShardSelectionChangedCommand = new RelayCommand<IList>(SelectedShardsChanged);
       SetSelectedShardGradeCommand = new RelayCommand<int>((g) =>
       {
-        _selectedShards.ForEach(s => s.Quantity = g);
+        _selectedShards?.ForEach(s => s.Quantity = g);
       });
       SetSelectedShardRankCommand = new RelayCommand<int>((r) =>
       {
-        _selectedShards.ForEach(s => s.Rank = r);
+        _selectedShards?.ForEach(s => s.Rank = r);
       });
 
       ItemSelectionChangedCommand = new RelayCommand<IList>(SelectedItemsChanged);
       SetSelectedItemQuantityCommand = new RelayCommand<int>((q) =>
       {
-        _selectedItems.ForEach(s => s.Quantity = q);
+        _selectedItems?.ForEach(s => s.Quantity = q);
       });
 
       MasterVisibleTechniquesCommand = new RelayCommand(MasterVisibleTechniques);
@@ -512,16 +512,16 @@ namespace BloodSaved.ViewModels
       }
     }
 
-    private void SelectedItemsChanged(IList selectedItems)
+    private void SelectedItemsChanged(IList? selectedItems)
     {
-      _selectedItems = selectedItems.Cast<InventoryItemModel>().ToList();
+      _selectedItems = selectedItems?.Cast<InventoryItemModel>().ToList() ?? new List<InventoryItemModel>();
       ItemsSelected = _selectedItems.Any();
       SelectedItemCount = _selectedItems.Count;
     }
 
-    private void SelectedShardsChanged(IList selectedShards)
+    private void SelectedShardsChanged(IList? selectedShards)
     {
-      _selectedShards = selectedShards.Cast<InventoryItemModel>().ToList();
+      _selectedShards = selectedShards?.Cast<InventoryItemModel>().ToList() ?? new List<InventoryItemModel>();
       ShardsSelected = _selectedShards.Any();
       SelectedShardCount = _selectedShards.Count;
     }
@@ -669,6 +669,11 @@ namespace BloodSaved.ViewModels
 
     private void WriteChanges()
     {
+      if (_saveSlot == null)
+      {
+        return;
+      }
+
       _saveSlot.Info.TotalCoins = TotalCoins;
       _saveSlot.StatusData.TotalExperience = TotalExperience;
       _saveSlot.StatusData.AdditionalMaxHP = (float)AdditionalMaxHP;
@@ -858,6 +863,11 @@ namespace BloodSaved.ViewModels
 
     private void SaveSaveSlot()
     {
+      if (_saveSlot == null || _loadedSaveSlotPath == null)
+      {
+        return;
+      }
+
       WriteChanges();
       _saveSlot.Save(_loadedSaveSlotPath);
       AcceptChanges();
@@ -866,6 +876,11 @@ namespace BloodSaved.ViewModels
 
     private async Task SaveAs(bool forceEncryption)
     {
+      if (_saveSlot == null)
+      {
+        return;
+      }
+
       IStorageFile? saveAsStorageFile = await _filePickerService.SaveFilePickerAsync($"Save {(forceEncryption ? "Encrypted" : "Decrypted")} As",
         "sav",
         filters: new[] { new FilePickerFileType("Save Slot") { Patterns = new[] { "*.sav" } }, FilePickerFileTypes.All });
@@ -899,7 +914,10 @@ namespace BloodSaved.ViewModels
 
     private void UndiscoverMapRoom()
     {
-      if (_saveSlot == null || !_mapRoomAtPointer.HasValue) return;
+      if (_saveSlot == null || !_mapRoomAtPointer.HasValue)
+      {
+        return;
+      }
       try
       {
         bool previousState = _saveSlot.SetMapRoomDiscovered(_mapRoomAtPointer.Value, false);
@@ -917,7 +935,10 @@ namespace BloodSaved.ViewModels
 
     private void UndoMapRoomChange()
     {
-      if (_saveSlot == null || _mapRoomUndo.Count == 0) return;
+      if (_saveSlot == null || _mapRoomUndo.Count == 0)
+      {
+        return;
+      }
       (int index, bool previousState) = _mapRoomUndo.Pop();
       _saveSlot.SetMapRoomDiscovered(index, previousState);
       RefreshMapView();
@@ -962,6 +983,11 @@ namespace BloodSaved.ViewModels
 
     private async Task SaveMapAs(SKPicture? _)
     {
+      if (_saveSlot == null)
+      {
+        return;
+      }
+
       IStorageFile? saveAsStorageFile = await _filePickerService.SaveFilePickerAsync($"Save Map SVG As",
         "svg",
         filters: new[] { new FilePickerFileType("SVG Image") { Patterns = new[] { "*.svg" }, MimeTypes = new[] { "image/svg+xml" } } });

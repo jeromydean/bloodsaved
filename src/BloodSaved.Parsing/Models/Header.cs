@@ -9,7 +9,7 @@
     public ushort EngineMinor { get; set; }
     public ushort EnginePatch { get; set; }
     public uint EngineChangeList { get; set; }
-    public string Branch { get; set; }
+    public string Branch { get; set; } = string.Empty;
     public uint CustomVersionFormat { get; set; }
     public List<CustomVersion> CustomVersions { get; set; }
     public Header()

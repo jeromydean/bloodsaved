@@ -26,7 +26,7 @@ namespace BloodSaved.Parsing.Extensions
       foreach (ItemId itemId in Enum.GetValues<ItemId>())
       {
         FieldInfo? itemIdFieldInfo = typeof(ItemId).GetField(itemId.ToString());
-        ItemIdAttribute? itemIdAttribute = itemIdFieldInfo.GetCustomAttribute<ItemIdAttribute>();
+        ItemIdAttribute? itemIdAttribute = itemIdFieldInfo!.GetCustomAttribute<ItemIdAttribute>();
 
         if (string.Equals(value, itemId.ToString(), StringComparison.OrdinalIgnoreCase)
           || (itemIdAttribute != null && string.Equals(value, itemIdAttribute.ItemId, StringComparison.OrdinalIgnoreCase)))
