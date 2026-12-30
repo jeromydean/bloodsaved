@@ -26,6 +26,10 @@ namespace BloodSaved
     public override void Initialize()
     {
       AvaloniaXamlLoader.Load(this);
+
+#if DEBUG
+      this.AttachDeveloperTools();
+#endif
     }
 
     private void ConfigureServices(IServiceCollection services)
